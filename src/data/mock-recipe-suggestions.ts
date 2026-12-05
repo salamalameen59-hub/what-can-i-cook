@@ -32,7 +32,7 @@ export const SUGGESTION_FIXTURES = {
     ],
   },
   closeOneTomato: {
-    title: "Egg and plantain sauce",
+    title: "Egg and plantain scramble",
     matched_user_ingredients: ["egg", "plantain", "onion", "pepper"],
     assumed_pantry_basics: ["salt", "palm oil"],
     extra_ingredients_needed: [{ name: "tomatoes", importance: "major" }],

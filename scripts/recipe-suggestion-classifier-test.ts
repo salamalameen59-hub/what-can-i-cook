@@ -102,6 +102,12 @@ console.log("\n4. Close Match — one non-key major extra");
   assert(v.match_label === "Close Match", "label Close Match");
   assert(extraNames(v).join() === "tomatoes", "tomatoes in extras");
   assert(importanceOf(v, "tomatoes") === "major", "tomatoes major");
+
+  const sauce = classifyRecipeSuggestion(
+    { ...F.closeOneTomato, title: "Egg and plantain sauce" },
+    FIXTURE_PANTRY,
+  );
+  assert(sauce.match_tier === "needs_extra_items", "tomatoes as the sauce base are key → needs_extra_items", sauce.match_tier);
 }
 
 console.log("\n5. Needs Extra Items — two major extras");

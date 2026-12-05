@@ -46,10 +46,14 @@ export type SuggestionBucket =
   | "assumed_pantry_basics"
   | "extra_ingredients_needed";
 
-/** Audit entry for every claim the classifier moved or dropped. */
+/**
+ * Audit entry for every claim the classifier moved, dropped, or added.
+ * `from: "title"` marks a key ingredient named in the title that no list
+ * accounted for and the user did not submit.
+ */
 export type SuggestionCorrection = {
   name: string;
-  from: SuggestionBucket;
+  from: SuggestionBucket | "title";
   /** `null` when the claim was dropped as empty or a duplicate. */
   to: SuggestionBucket | null;
   reason:
@@ -58,6 +62,8 @@ export type SuggestionCorrection = {
     | "user_has_ingredient"
     | "allowed_basic"
     | "key_ingredient_not_garnish"
+    | "invalid_importance"
+    | "title_key_not_listed"
     | "duplicate"
     | "empty";
 };

@@ -122,7 +122,12 @@ console.log("\nA. Missing key ingredient → Needs Extra, never Close");
       claim("Plantain and pepper skillet", ALL_TESTER, ["salt"], [major("black-eyed peas")]),
       TESTER_PANTRY,
     );
-    gap("GAP-LEGUME-PEA", v.match_tier === "needs_extra_items", 'A2 missing legume "black-eyed peas" → Needs Extra', `got ${v.match_tier}; "pea" is not a key protein token`);
+    check(v.match_tier === "needs_extra_items", 'A2 missing legume "black-eyed peas" → Needs Extra (was GAP-LEGUME-PEA)', v.match_tier);
+    const peas = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ALL_TESTER, ["salt"], [major("green peas")]),
+      TESTER_PANTRY,
+    );
+    check(peas.match_tier === "close_match", 'A2 control: bare "green peas" is not a key legume → Close', peas.match_tier);
   }
 
   // Starch named in the title is already key.
@@ -150,12 +155,19 @@ console.log("\nA. Missing key ingredient → Needs Extra, never Close");
       claim(title, ["egg", "onion", "pepper"], ["salt", "oil"], [major(starch)]),
       TESTER_PANTRY,
     );
-    gap(
-      `GAP-STARCH-${starch.toUpperCase()}`,
+    check(
       v.match_tier === "needs_extra_items",
-      `A3 missing starch "${starch}" in "${title}" → Needs Extra`,
-      `got ${v.match_tier}`,
+      `A3 missing starch "${starch}" in "${title}" → Needs Extra (was GAP-STARCH-${starch.toUpperCase()})`,
+      v.match_tier,
     );
+  }
+  // Starch / grain / tuber outside the title, with full tester coverage.
+  for (const starch of ["potatoes", "sweet potato", "pounded yam", "garri", "couscous", "spaghetti", "tortillas", "oats", "fufu"]) {
+    const v = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ALL_TESTER, ["salt", "oil"], [major(starch)]),
+      TESTER_PANTRY,
+    );
+    check(v.match_tier === "needs_extra_items", `A3 missing starch "${starch}" outside title → Needs Extra, not Close`, v.match_tier);
   }
 
   // Recipe base / sauce.
@@ -171,14 +183,35 @@ console.log("\nA. Missing key ingredient → Needs Extra, never Close");
       claim("Coconut egg curry", ["egg", "onion", "pepper"], ["salt", "oil"], [major("coconut milk")]),
       TESTER_PANTRY,
     );
-    gap("GAP-BASE-MODIFIER", v.match_tier === "needs_extra_items", "A4 missing base 'coconut milk' in 'Coconut egg curry' → Needs Extra", `got ${v.match_tier}; only the head token "milk" is checked against the title`);
+    check(v.match_tier === "needs_extra_items", "A4 missing base 'coconut milk' in 'Coconut egg curry' → Needs Extra (was GAP-BASE-MODIFIER)", v.match_tier);
   }
   {
     const v = classifyRecipeSuggestion(
       claim("Egg and plantain stew", ["egg", "plantain", "onion", "pepper"], ["salt", "palm oil"], [major("tomatoes")]),
       TESTER_PANTRY,
     );
-    gap("GAP-BASE-STEW", v.match_tier === "needs_extra_items", "A4 missing stew base 'tomatoes' in 'Egg and plantain stew' → Needs Extra", `got ${v.match_tier}`);
+    check(v.match_tier === "needs_extra_items", "A4 missing stew base 'tomatoes' in 'Egg and plantain stew' → Needs Extra (was GAP-BASE-STEW)", v.match_tier);
+  }
+  for (const [title, base] of [
+    ["Egg and plantain sauce", "tomatoes"],
+    ["Plantain jollof with egg", "fresh tomatoes"],
+    ["Egg and plantain hash", "coconut milk"],
+    ["Egg and plantain hash", "tomato paste"],
+    ["Plantain and pepper soup", "egusi"],
+    ["Egg and plantain hash", "groundnut paste"],
+  ] as const) {
+    const v = classifyRecipeSuggestion(
+      claim(title, ALL_TESTER, ["salt", "palm oil"], [major(base)]),
+      TESTER_PANTRY,
+    );
+    check(v.match_tier === "needs_extra_items", `A4 missing base "${base}" in "${title}" (not named) → Needs Extra, not Close`, v.match_tier);
+  }
+  for (const nonKey of ["tomatoes", "spinach", "garlic"]) {
+    const v = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ALL_TESTER, ["salt", "oil"], [major(nonKey)]),
+      TESTER_PANTRY,
+    );
+    check(v.match_tier === "close_match", `A4 control: "${nonKey}" in a hash is not a base → Close`, v.match_tier);
   }
 
   // Key ingredient named in the title but omitted from every list.
@@ -187,14 +220,93 @@ console.log("\nA. Missing key ingredient → Needs Extra, never Close");
       claim("Beans and plantain porridge", ["plantain", "onion", "pepper"], ["salt", "palm oil"]),
       TESTER_PANTRY,
     );
-    gap("GAP-OMITTED-TITLE-KEY", v.match_tier === "needs_extra_items", "A5 beans in title but omitted from all lists → Needs Extra", `got ${v.match_tier}`);
+    check(v.match_tier === "needs_extra_items", "A5 beans in title but omitted from all lists → Needs Extra (was GAP-OMITTED-TITLE-KEY)", v.match_tier);
   }
   {
     const v = classifyRecipeSuggestion(
       claim("Egg fried rice", ["egg", "onion", "pepper"], ["salt", "oil"]),
       TESTER_PANTRY,
     );
-    gap("GAP-OMITTED-TITLE-STARCH", v.match_tier === "needs_extra_items", "A5 rice in title but omitted from all lists → Needs Extra", `got ${v.match_tier}`);
+    check(v.match_tier === "needs_extra_items", "A5 rice in title but omitted from all lists → Needs Extra (was GAP-OMITTED-TITLE-STARCH)", v.match_tier);
+  }
+}
+
+console.log("\nA6. Title-named key ingredient the user lacks → never Exact");
+{
+  const titled: Array<[string, string]> = [
+    ["Beans and plantain porridge", "beans"],
+    ["Egg fried rice", "rice"],
+    ["Chicken and plantain skillet", "chicken"],
+    ["Black-eyed pea and plantain stew", "black eyed pea"],
+    ["Coconut milk egg curry", "coconut milk"],
+    ["Plantain and egg noodles", "noodles"],
+    ["Yam and egg sauce", "yam"],
+  ];
+  for (const [title, missing] of titled) {
+    const v = classifyRecipeSuggestion(claim(title, ALL_TESTER, ["salt", "oil"]), TESTER_PANTRY);
+    check(v.match_tier !== "exact_match", `A6 "${title}" with ${missing} unowned → not Exact`, v.match_tier);
+    check(v.match_tier === "needs_extra_items", `A6 "${title}" → Needs Extra (title key is required)`, v.match_tier);
+    check(importanceOf(v, missing) === "major", `A6 "${missing}" added as a major extra`, v.extra_ingredients_needed.map((e) => `${e.name}:${e.importance}`).join());
+    check(
+      v.corrections.some((c) => c.name === missing && c.from === "title" && c.reason === "title_key_not_listed"),
+      `A6 "${missing}" logged as title_key_not_listed`,
+    );
+    check(!has(owned(v), missing), `A6 "${missing}" never owned`);
+  }
+  // Already listed as a major extra: not duplicated.
+  {
+    const v = classifyRecipeSuggestion(
+      claim("Egg fried rice", ["egg", "onion", "pepper"], ["salt"], [major("long grain rice")]),
+      TESTER_PANTRY,
+    );
+    check(v.extra_ingredients_needed.length === 1, "A6 listed rice extra is not duplicated by the title rule", v.extra_ingredients_needed.map((e) => e.name).join());
+  }
+  // Claimed as the user's: moved to extras, not duplicated.
+  {
+    const v = classifyRecipeSuggestion(
+      claim("Egg fried rice", ["egg", "onion", "pepper", "cooked rice"], ["salt"]),
+      TESTER_PANTRY,
+    );
+    check(v.extra_ingredients_needed.map((e) => e.name).join() === "cooked rice", "A6 dishonest 'cooked rice' becomes the one rice extra", v.extra_ingredients_needed.map((e) => e.name).join());
+    check(v.match_tier === "needs_extra_items", "A6 → Needs Extra", v.match_tier);
+  }
+  // A different prepared form does not cover the title ingredient.
+  {
+    const v = classifyRecipeSuggestion(
+      claim("Egg fried rice", ["egg", "onion", "rice flour"], ["salt"]),
+      ["egg", "onion", "rice flour"],
+    );
+    check(importanceOf(v, "rice") === "major", "A6 user 'rice flour' does not cover title rice");
+    check(v.match_tier !== "exact_match", "A6 → not Exact", v.match_tier);
+  }
+  // Controls: the user owns it, or it is an approved basic.
+  {
+    const owns = classifyRecipeSuggestion(
+      claim("Egg fried rice", ["egg", "onion", "pepper"], ["salt", "oil"]),
+      [...TESTER_PANTRY, "Rice"],
+    );
+    check(owns.match_tier === "exact_match", "A6 control: user submitted rice, claim omitted it → Exact", owns.match_tier);
+    const qualified = classifyRecipeSuggestion(
+      claim("Kidney bean and egg stew", ["egg", "onion", "pepper", "kidney beans", "tomatoes"], ["salt"]),
+      ["egg", "onion", "pepper", "kidney beans", "tomatoes"],
+    );
+    check(qualified.match_tier === "exact_match", "A6 control: user kidney beans cover title 'kidney bean' → Exact", qualified.match_tier);
+    const basic = classifyRecipeSuggestion(
+      claim("Egg fried rice", ["egg", "onion", "pepper"], ["salt"]),
+      TESTER_PANTRY,
+      { allowedPantryBasics: ["salt", "rice"] },
+    );
+    check(basic.match_tier === "exact_match", "A6 control: rice explicitly approved as a basic → Exact", basic.match_tier);
+    const userBeans = classifyRecipeSuggestion(
+      claim("Kidney bean and egg stew", ["egg", "onion", "pepper", "tomatoes"], ["salt"]),
+      ["egg", "onion", "pepper", "beans", "tomatoes"],
+    );
+    gap(
+      "GAP-TITLE-QUALIFIER",
+      userBeans.match_tier !== "exact_match",
+      "A6 user 'beans' should not cover title 'kidney bean'",
+      `got ${userBeans.match_tier}; the title scan checks single words, so generic "bean" covers it`,
+    );
   }
 }
 
@@ -238,7 +350,41 @@ console.log("\nB. Exact Match = submitted + approved basics only");
       ],
     };
     const v = classifyRecipeSuggestion(bogus, TESTER_PANTRY);
-    gap("GAP-IMPORTANCE-UNVALIDATED", v.match_tier !== "exact_match", 'B2 extra with unknown importance "minor" → treated as major, not Exact', `got ${v.match_tier}, importance ${importanceOf(v, "cheese")}`);
+    check(v.match_tier !== "exact_match", 'B2 extra with unknown importance "minor" → not Exact (was GAP-IMPORTANCE-UNVALIDATED)', `got ${v.match_tier}, importance ${importanceOf(v, "cheese")}`);
+  }
+  for (const importance of ["minor", "optional", "", null, "Optional_Garnish", " optional_garnish", "garnish", 0, false]) {
+    const label = JSON.stringify(importance);
+    const bogus = {
+      ...claim("Egg and plantain hash", ALL_TESTER, ["salt"]),
+      extra_ingredients_needed: [
+        { name: "cheese", importance } as unknown as ExtraIngredient,
+      ],
+    };
+    const v = classifyRecipeSuggestion(bogus, TESTER_PANTRY);
+    check(importanceOf(v, "cheese") === "major", `B2 importance ${label} → required (major) extra`, String(importanceOf(v, "cheese")));
+    check(v.match_tier !== "exact_match", `B2 importance ${label} → not Exact`, v.match_tier);
+    check(
+      v.corrections.some((c) => c.name === "cheese" && c.reason === "invalid_importance"),
+      `B2 importance ${label} → invalid_importance logged`,
+    );
+  }
+  {
+    const valid = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ALL_TESTER, ["salt"], [major("cheese"), garnish("parsley")]),
+      TESTER_PANTRY,
+    );
+    check(!valid.corrections.some((c) => c.reason === "invalid_importance"), "B2 schema values major / optional_garnish are not flagged");
+    check(importanceOf(valid, "parsley") === "optional_garnish", "B2 exact optional_garnish stays optional");
+  }
+  {
+    const nullEntry = {
+      ...claim("Egg and plantain hash", ALL_TESTER, ["salt"]),
+      extra_ingredients_needed: [
+        { name: null, importance: "major" } as unknown as ExtraIngredient,
+      ],
+    };
+    const v = classifyRecipeSuggestion(nullEntry, TESTER_PANTRY);
+    check(v.corrections.some((c) => c.reason === "empty"), "B2 non-string extra name is dropped as empty, no crash");
   }
 
   // Explicit approved-basics list.
@@ -366,7 +512,16 @@ console.log("\nC. Optional garnishes never count as user-owned");
       claim("Egg and plantain stew", ["egg", "plantain", "onion"], ["salt"], [garnish("rice")]),
       TESTER_PANTRY,
     );
-    gap("GAP-STARCH-GARNISH", importanceOf(v, "rice") === "major", 'C7 starch "rice" as garnish → major', `got ${importanceOf(v, "rice")}, tier ${v.match_tier}`);
+    check(importanceOf(v, "rice") === "major", 'C7 starch "rice" as garnish → major (was GAP-STARCH-GARNISH)', `got ${importanceOf(v, "rice")}, tier ${v.match_tier}`);
+    check(v.match_tier === "needs_extra_items", "C7 → Needs Extra", v.match_tier);
+  }
+  for (const item of ["optional beans", "Optional: chicken", "coconut milk", "bread"]) {
+    const v = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ALL_TESTER, ["salt"], [garnish(item)]),
+      TESTER_PANTRY,
+    );
+    check(importanceOf(v, item) === "major", `C7 key "${item}" as garnish → major`);
+    check(v.match_tier === "needs_extra_items", `C7 "${item}" → Needs Extra`, v.match_tier);
   }
 }
 
@@ -472,6 +627,9 @@ console.log("\nD. Normalization gaps fail safe (no false collisions)");
       TESTER_PANTRY,
     );
     check(!v.matched_user_ingredients.includes("salt and pepper"), "D5 compound basic does not collide with user's pepper");
+    check(!owned(v).includes("salt and pepper"), "D5 compound basic is not owned (fails safe)");
+    check(importanceOf(v, "salt and pepper") === "major", "D5 compound basic → major extra");
+    check(v.match_tier !== "exact_match", "D5 compound basic → not Exact (fails safe)", v.match_tier);
     gap("GAP-COMPOUND-BASIC", v.match_tier === "exact_match", "D5 'salt and pepper' as a basic keeps Exact", `got ${v.match_tier}, importance ${importanceOf(v, "salt and pepper")}`);
     const amp = classifyRecipeSuggestion(
       claim("Egg and plantain hash", ALL_TESTER, ["salt & pepper"]),
