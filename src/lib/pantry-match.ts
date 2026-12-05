@@ -133,6 +133,14 @@ function isKeyIngredient(name: string, title: Set<string>): boolean {
   return title.has(canonical) || (head != null && title.has(head));
 }
 
+/** Public form of the key-ingredient rule used by `assessPantryRecommendation`. */
+export function isKeyIngredientForRecipe(
+  name: string,
+  recipe: { id: string; title: string },
+): boolean {
+  return isKeyIngredient(name, titleTokens(recipe));
+}
+
 export type PantryRecommendationAssessment = {
   /** Near-complete: safe to present as a strong pantry recommendation. */
   strong: boolean;
