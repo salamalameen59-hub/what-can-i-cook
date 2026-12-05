@@ -7,7 +7,10 @@ import {
   type PantryLike,
   type RecipePantryMatch,
 } from "@/lib/ingredient-matching";
-import { matchRecipeIdToPantry } from "@/lib/pantry-match";
+import {
+  assessPantryRecommendation,
+  matchRecipeIdToPantry,
+} from "@/lib/pantry-match";
 import {
   cuisineForRecipeId,
   listDiscoverableCatalogRecipes,
@@ -405,11 +408,17 @@ const HOME_POOL: MockRecipe[] = listDiscoverableCatalogRecipes();
 export type HomeRecommendations = {
   /**
    * Pantry-backed recommendations only when a pantry was supplied:
-   * recipes with at least one ingredient hit (never padded with 0% fillers).
-   * Empty when the pantry is empty or nothing overlaps. Without a pantry
-   * (prefs-only / still loading), soft preference ranking fills as before.
+   * near-complete matches per `assessPantryRecommendation` (never padded
+   * with weak overlaps or 0% fillers). Empty when the pantry is empty or
+   * nothing is near-complete. Without a pantry (prefs-only / still loading),
+   * soft preference ranking fills as before.
    */
   recommended: RankedRecipe[];
+  /**
+   * Closest partial overlaps (≥1 hit) — only when a non-empty pantry has no
+   * near-complete match. UI must frame these as needing more ingredients.
+   */
+  closest: RankedRecipe[];
   discovery: RankedRecipe;
   somethingNew: RankedRecipe[];
   /** True when prefs actually changed ranking vs a neutral empty prefs baseline. */
@@ -424,11 +433,14 @@ export type HomeRecommendations = {
   pantryEmpty: boolean;
 };
 
-/** Genuine pantry overlap for Home Recommended — never 0% / zero hits. */
+/** Near-complete pantry match for Home Recommended (shared strong rule). */
 export function isHomePantryRecommendation(row: RankedRecipe): boolean {
-  const matchCount = row.pantry?.matchCount ?? 0;
-  const percent = row.pantry?.percent ?? 0;
-  return matchCount >= 1 && percent > 0;
+  if (!row.pantry) return false;
+  return assessPantryRecommendation(row.recipe, row.pantry).strong;
+}
+
+function hasPantryOverlap(row: RankedRecipe): boolean {
+  return (row.pantry?.matchCount ?? 0) >= 1 && (row.pantry?.percent ?? 0) > 0;
 }
 
 function emptyTastePrefs(): Pick<
@@ -542,6 +554,7 @@ export function buildHomeRecommendations(
   // Recommended: with a pantry, only real overlaps — never pad with 0% fillers.
   // Empty pantry → empty list (honest empty state). No pantry arg → prefs fill.
   let recommended: RankedRecipe[];
+  let closest: RankedRecipe[] = [];
   if (pantry == null) {
     recommended = takeUniqueRankedRecipes(ranked, recLimit);
   } else if (pantry.length === 0) {
@@ -551,11 +564,15 @@ export function buildHomeRecommendations(
       ranked.filter(isHomePantryRecommendation),
       recLimit,
     );
+    if (recommended.length === 0) {
+      closest = takeUniqueRankedRecipes(ranked.filter(hasPantryOverlap), recLimit);
+    }
   }
 
   // Discovery: stretch pick that isn't the top pantry recommendation
+  const topPantryId = (recommended[0] ?? closest[0])?.recipe.id;
   const discovery =
-    ranked.find((r) => r.recipe.id !== recommended[0]?.recipe.id) ?? ranked[0]!;
+    ranked.find((r) => r.recipe.id !== topPantryId) ?? ranked[0]!;
 
   // Something new: prefer stretch beyond favourite cuisines (discovery rail)
   const somethingNew = [...prefRanked].sort((a, b) => {
@@ -583,6 +600,7 @@ export function buildHomeRecommendations(
 
   return {
     recommended,
+    closest,
     discovery,
     somethingNew: takeUniqueRankedRecipes(somethingNew, newLimit),
     prefsApplied,

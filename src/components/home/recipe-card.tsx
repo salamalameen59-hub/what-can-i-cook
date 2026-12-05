@@ -5,7 +5,16 @@ import {
   pantryAvailabilitySummary,
   type RecipePantryMatch,
 } from "@/lib/ingredient-matching";
+import { stillNeedIngredients } from "@/lib/pantry-match";
 import Image from "next/image";
+
+const MAX_STILL_NEED_NAMES = 4;
+
+function formatStillNeed(names: string[]): string {
+  const shown = names.slice(0, MAX_STILL_NEED_NAMES).join(", ");
+  const extra = names.length - MAX_STILL_NEED_NAMES;
+  return extra > 0 ? `${shown} +${extra} more` : shown;
+}
 
 type RecipeCardProps = {
   recipe: MockRecipe;
@@ -31,6 +40,8 @@ export function RecipeCard({
 }: RecipeCardProps) {
   const summary =
     pantryMatch && !unavailable ? pantryAvailabilitySummary(pantryMatch) : null;
+  const stillNeed =
+    pantryMatch && !unavailable ? stillNeedIngredients(pantryMatch) : [];
   const primaryLabel = unavailable
     ? "Recipe not available yet"
     : pantryMatch
@@ -89,6 +100,11 @@ export function RecipeCard({
           {summary ? (
             <p className="text-xs text-fg-subtle">
               {summary.availableText} · {summary.missingText}
+            </p>
+          ) : null}
+          {stillNeed.length > 0 ? (
+            <p className="text-xs font-medium text-fg-muted">
+              Still need: {formatStillNeed(stillNeed)}
             </p>
           ) : null}
           {preferenceLabel ? (

@@ -212,11 +212,14 @@ export function HomeScreen() {
   const recommendedRows = homeRecs.recommended;
   const cookSomethingNewRows = homeRecs.somethingNew;
   const hasPantryRecommendations = recommendedRows.length > 0;
+  const closestRows = homeRecs.closest;
   const recSubtitle = pantryReady
     ? pantry.length === 0 || homeRecs.pantryEmpty
       ? "Add items in My Kitchen to see live pantry match"
       : !hasPantryRecommendations
-        ? "No pantry matches in the catalogue yet"
+        ? closestRows.length > 0
+          ? "No near-complete matches yet — closest ideas still need key ingredients"
+          : "No pantry matches in the catalogue yet"
         : homeRecs.prefsApplied
           ? "Prioritised by My Kitchen overlap · tastes from Profile"
           : "Prioritised by My Kitchen pantry overlap"
@@ -498,7 +501,33 @@ export function HomeScreen() {
             <p className="mt-1 text-sm text-fg-muted">{recSubtitle}</p>
           </div>
         </div>
-        {pantryReady && !hasPantryRecommendations ? (
+        {pantryReady && !hasPantryRecommendations && closestRows.length > 0 ? (
+          <div className="space-y-3">
+            <Card>
+              <p className="text-sm text-fg-muted">
+                Nothing is close to cookable with your kitchen yet. These share
+                some ingredients but still need key items — check “Still need”
+                on each card.
+              </p>
+            </Card>
+            <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 scrollbar-none lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
+              {closestRows.map((row) => (
+                <li
+                  key={row.recipe.id}
+                  className="w-[72%] shrink-0 sm:w-[58%] lg:w-auto"
+                >
+                  <RecipeCard
+                    recipe={row.recipe}
+                    compact
+                    pantryMatch={row.pantry}
+                    preferenceLabel={row.score.reasonLabel}
+                    onSelect={() => openRecipe(row.recipe.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : pantryReady && !hasPantryRecommendations ? (
           <Card>
             <p className="text-sm text-fg-muted">
               {homeRecs.pantryEmpty

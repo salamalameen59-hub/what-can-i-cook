@@ -506,7 +506,7 @@ export function KitchenScreen() {
                     ? "Pantry first, then soft dietary ranking from Profile"
                     : "Ranked by what\u2019s already in your kitchen"
                   : partialSuggestions.length > 0
-                    ? "No recipes use 2+ of these ingredients yet — closest overlaps below"
+                    ? "No near-complete matches yet — closest overlaps below still need key ingredients"
                     : "No recipes in the catalogue share these ingredients yet"}
             </p>
           </div>
@@ -541,8 +541,9 @@ export function KitchenScreen() {
           <div className="space-y-3">
             <Card>
               <p className="text-sm text-fg-muted">
-                These share one ingredient with your kitchen and may need more
-                before you can cook them.
+                These share some ingredients with your kitchen but still need
+                key items before you can cook them — check “Still need” on each
+                card.
               </p>
             </Card>
             <ul className="flex flex-col gap-3">
