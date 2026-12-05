@@ -14,11 +14,14 @@ export function Card({
   glow = false,
   ...props
 }: CardProps) {
+  // `cn` only joins strings, so a caller's `p-*` can't reliably beat a default `p-4`.
+  const callerPadding = /(^|\s)p-/.test(className ?? "");
   return (
     <Comp
       className={cn(
-        "rounded-card border border-border bg-surface p-4 shadow-card",
-        glow && "shadow-glow-sm border-accent/25",
+        "rounded-card border border-border bg-surface shadow-card",
+        !callerPadding && "p-4",
+        glow && "border-accent/20",
         className,
       )}
       {...props}

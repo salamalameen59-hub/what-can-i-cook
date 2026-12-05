@@ -1,6 +1,6 @@
 "use client";
 
-import { RecipeCard } from "@/components/home/recipe-card";
+import { CookNowCue, RecipeCard } from "@/components/home/recipe-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -216,24 +216,21 @@ export function ExploreScreen({
   }
 
   return (
-    <div className="flex flex-col gap-8 pb-2">
+    <div className="flex flex-col gap-7 pb-2">
       {/* 1. Header */}
-      <section className="animate-rise space-y-2">
-        <p className="text-sm font-medium uppercase tracking-[0.16em] text-accent">
-          Discover
-        </p>
+      <section className="animate-rise space-y-1.5">
         <h1 className="font-display text-balance text-3xl font-extrabold leading-[1.08] tracking-tight text-fg sm:text-4xl">
           Explore
         </h1>
-        <p className="max-w-md text-base leading-relaxed text-fg-muted">
+        <p className="max-w-md text-sm leading-relaxed text-fg-subtle">
           {prefs.favouriteCuisines.length
-            ? `Favourite cuisines float first (${prefs.favouriteCuisines.join(", ")}) — everything else stays browseable.`
-            : "Wander cuisines, meal types, and editor picks — then cook something that sparks curiosity."}
+            ? `Favourites first (${prefs.favouriteCuisines.join(", ")}) — the rest stays browseable.`
+            : "Browse by cuisine, meal type, or editor pick."}
         </p>
       </section>
 
       {/* 2. Search */}
-      <section className="animate-rise-delay space-y-3">
+      <section className="animate-rise-delay -mt-2 space-y-3">
         <form onSubmit={handleSearch} className="space-y-3">
           <label htmlFor="explore-search" className="sr-only">
             Search meals, ingredients, or cuisines
@@ -255,8 +252,8 @@ export function ExploreScreen({
               className={cn(
                 "h-14 w-full rounded-2xl border border-border bg-surface pl-12 pr-4",
                 "text-base text-fg placeholder:text-fg-subtle",
-                "shadow-card transition-[border-color,box-shadow] duration-200",
-                "focus:border-accent/50 focus:shadow-glow-sm focus:outline-none",
+                "shadow-card transition-[border-color] duration-200",
+                "focus:border-accent/50 focus:outline-none",
               )}
             />
           </div>
@@ -280,10 +277,10 @@ export function ExploreScreen({
         {(cuisine || mealType) && (
           <div className="flex flex-wrap gap-1.5">
             {cuisine ? (
-              <Badge tone="accent">Cuisine · {cuisine}</Badge>
+              <Badge>Cuisine · {cuisine}</Badge>
             ) : null}
             {mealType ? (
-              <Badge tone="accent">Type · {mealType}</Badge>
+              <Badge>Type · {mealType}</Badge>
             ) : null}
           </div>
         )}
@@ -312,11 +309,12 @@ export function ExploreScreen({
                 </Button>
               </Card>
             ) : (
-              <ul className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
+              <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
                 {filtered.map((recipe) => (
                   <li key={recipe.id}>
                     <RecipeCard
                       recipe={recipe}
+                      compact
                       onSelect={() => openRecipe(recipe.id)}
                     />
                   </li>
@@ -334,15 +332,15 @@ export function ExploreScreen({
             <h2 className="font-display text-xl font-bold tracking-tight">
               Featured discovery
             </h2>
-            <Badge tone="accent">Pick</Badge>
+            <Badge tone="muted">Pick</Badge>
           </div>
-          <Card glow className="animate-pulse-glow overflow-hidden p-0">
+          <Card className="overflow-hidden p-0">
             <button
               type="button"
               onClick={() => openRecipe(featured.id)}
               className="relative block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-inset"
             >
-              <div className="relative aspect-[5/4] w-full sm:aspect-[16/10]">
+              <div className="relative aspect-[4/3] w-full sm:aspect-[16/10]">
                 <Image
                   src={
                     featured.id === featuredDiscovery.id
@@ -356,8 +354,8 @@ export function ExploreScreen({
                   className="object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/50 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 space-y-2 p-4 sm:p-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+                <div className="absolute inset-x-0 bottom-0 space-y-1.5 p-4 sm:p-5">
+                  <p className="text-xs font-medium text-fg-muted">
                     {featured.cuisine} · {featured.mealType}
                   </p>
                   <h3 className="font-display text-2xl font-extrabold leading-tight tracking-tight">
@@ -366,6 +364,7 @@ export function ExploreScreen({
                   <p className="text-sm text-fg-muted">
                     {featured.timeMinutes} min · {featured.tags.join(" · ")}
                   </p>
+                  <CookNowCue className="mt-1.5" />
                 </div>
               </div>
             </button>
@@ -379,13 +378,13 @@ export function ExploreScreen({
           <h2 className="font-display text-xl font-bold tracking-tight">
             Browse by cuisine
           </h2>
-          <p className="mt-1 text-sm text-fg-muted">
+          <p className="mt-0.5 text-sm text-fg-subtle">
             {prefs.favouriteCuisines.length
-              ? "Your favourites appear first — tile counts show how many listed recipes are ready now"
-              : "Tile counts show how many listed recipes are ready now — tap to filter"}
+              ? "Favourites first · counts show listed recipes"
+              : "Tap to filter · counts show listed recipes"}
           </p>
         </div>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {orderedCuisineBrowse.primary.map((c) => (
             <li key={c.id}>
               <CuisineTile
@@ -399,10 +398,10 @@ export function ExploreScreen({
         </ul>
         {orderedCuisineBrowse.sparse.length > 0 ? (
           <div className="space-y-2 pt-1">
-            <p className="text-sm text-fg-muted">
+            <p className="text-xs text-fg-subtle">
               Smaller picks — only one listed recipe each right now
             </p>
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
               {orderedCuisineBrowse.sparse.map((c) => (
                 <li key={c.id}>
                   <CuisineTile
@@ -425,8 +424,8 @@ export function ExploreScreen({
           <h2 className="font-display text-xl font-bold tracking-tight">
             Browse by meal type
           </h2>
-          <p className="mt-1 text-sm text-fg-muted">
-            Breakfast, lunch, dinner, and snacks when recipes are ready
+          <p className="mt-0.5 text-sm text-fg-subtle">
+            Breakfast, lunch, dinner, and snacks
           </p>
         </div>
         <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none">
@@ -439,16 +438,18 @@ export function ExploreScreen({
                   onClick={() => toggleMealType(m.id)}
                   aria-pressed={active}
                   className={cn(
-                    "rounded-2xl border px-4 py-3 text-left transition-[border-color,background-color,box-shadow]",
+                    "rounded-full border px-4 py-2 text-left transition-[border-color,background-color]",
                     active
-                      ? "border-accent/50 bg-accent/15 shadow-glow-sm"
+                      ? "border-accent/60 bg-accent/10"
                       : "border-border bg-surface hover:border-accent/30",
                   )}
                 >
-                  <p className="font-display text-sm font-bold tracking-tight">
+                  <p className="whitespace-nowrap text-sm font-semibold tracking-tight">
                     {m.label}
+                    <span className="ml-1.5 text-xs font-normal text-fg-subtle">
+                      {m.hint}
+                    </span>
                   </p>
-                  <p className="text-xs text-fg-muted">{m.hint}</p>
                 </button>
               </li>
             );
@@ -464,7 +465,7 @@ export function ExploreScreen({
               <h2 className="font-display text-xl font-bold tracking-tight">
                 Around the World
               </h2>
-              <p className="mt-1 text-sm text-fg-muted">
+              <p className="mt-0.5 text-sm text-fg-subtle">
                 A short sampler from the listed catalog
               </p>
             </div>
@@ -474,7 +475,6 @@ export function ExploreScreen({
                   <RecipeCard
                     recipe={recipe}
                     compact
-                    glow={index === 0}
                     onSelect={() => openRecipe(recipe.id)}
                   />
                 </li>
@@ -489,18 +489,18 @@ export function ExploreScreen({
                 <h2 className="font-display text-xl font-bold tracking-tight">
                   Editor picks
                 </h2>
-                <p className="mt-1 text-sm text-fg-muted">
+                <p className="mt-0.5 text-sm text-fg-subtle">
                   Curated ideas from this catalog — not live popularity
                 </p>
               </div>
               <Badge>Picks</Badge>
             </div>
-            <ul className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
-              {trendingSorted.map((recipe, index) => (
+            <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
+              {trendingSorted.map((recipe) => (
                 <li key={recipe.id}>
                   <RecipeCard
                     recipe={recipe}
-                    glow={index === 0}
+                    compact
                     onSelect={() => openRecipe(recipe.id)}
                   />
                 </li>
@@ -514,16 +514,16 @@ export function ExploreScreen({
               <h2 className="font-display text-xl font-bold tracking-tight">
                 Cook Something New
               </h2>
-              <p className="mt-1 text-sm text-fg-muted">
+              <p className="mt-0.5 text-sm text-fg-subtle">
                 Stretch plates kept separate from editor picks
               </p>
             </div>
-            <ul className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
-              {somethingNewSorted.map((recipe, index) => (
+            <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
+              {somethingNewSorted.map((recipe) => (
                 <li key={recipe.id}>
                   <RecipeCard
                     recipe={recipe}
-                    glow={index === 0}
+                    compact
                     onSelect={() => openRecipe(recipe.id)}
                   />
                 </li>
@@ -559,31 +559,36 @@ function CuisineTile({
       aria-pressed={active}
       aria-label={`${chip.label}, ${countLabel}`}
       className={cn(
-        "group relative block w-full overflow-hidden rounded-card border text-left shadow-card transition-[border-color,box-shadow,transform] active:scale-[0.98]",
+        "group relative block w-full overflow-hidden rounded-2xl border text-left shadow-card transition-[border-color,transform] active:scale-[0.98]",
         active
-          ? "border-accent/50 shadow-glow-sm"
+          ? "border-accent ring-1 ring-accent/60"
           : sparse
             ? "border-border/70 hover:border-accent/25"
             : "border-border hover:border-accent/30",
       )}
     >
-      <div className="relative aspect-[4/3] w-full">
+      <div className="relative aspect-square w-full">
         <Image
           src={chip.image}
           alt={chip.imageAlt}
           fill
-          sizes="(max-width: 512px) 45vw, 120px"
+          sizes="(max-width: 512px) 33vw, 160px"
           className={cn(
             "object-cover transition-transform duration-300 group-hover:scale-105",
             sparse && "opacity-90",
           )}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/40 to-transparent" />
-        <span className="absolute inset-x-0 bottom-0 space-y-0.5 p-2.5">
-          <span className="block font-display text-sm font-bold tracking-tight sm:text-base">
+        <span className={cn("absolute inset-x-0 bottom-0 space-y-0.5", sparse ? "p-1.5" : "p-2")}>
+          <span
+            className={cn(
+              "block truncate font-display font-bold tracking-tight",
+              sparse ? "text-[11px]" : "text-xs sm:text-sm",
+            )}
+          >
             {chip.label}
           </span>
-          <span className="block text-[11px] font-medium text-fg-subtle">
+          <span className="block truncate text-[10px] font-medium text-fg-subtle">
             {countLabel}
           </span>
         </span>
