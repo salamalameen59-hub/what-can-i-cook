@@ -1,6 +1,7 @@
 "use client";
 
 import { RecipeCard } from "@/components/home/recipe-card";
+import { KitchenSuggestionsPanel } from "@/components/kitchen/kitchen-suggestions-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,6 +23,14 @@ import { loadPantry, savePantry } from "@/lib/kitchen-storage";
 import { cn } from "@/lib/cn";
 import { loadProfilePrefs } from "@/lib/profile-storage";
 import { recipeDetailHref } from "@/lib/recipe-routes";
+import {
+  applyRecipeSuggestionResult,
+  checkSuggestionInput,
+  fetchRecipeSuggestions,
+  pantrySuggestionInput,
+  parseSuggestionInput,
+  type RecipeSuggestionStatus,
+} from "@/lib/recipe-suggestion-client";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,6 +38,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -52,6 +62,12 @@ export function KitchenScreen() {
     useState<KitchenCategory>("Vegetables");
   const [formExpires, setFormExpires] = useState("");
   const [dietaryPreferences, setDietaryPreferences] = useState<string[]>([]);
+  /** `null` until the user edits it: the field then follows the pantry. */
+  const [suggestInput, setSuggestInput] = useState<string | null>(null);
+  const [suggestStatus, setSuggestStatus] = useState<RecipeSuggestionStatus>({
+    kind: "idle",
+  });
+  const suggestAbort = useRef<AbortController | null>(null);
 
   const dismissToast = useCallback(() => setToast(null), []);
 
@@ -120,6 +136,32 @@ export function KitchenScreen() {
       ? `/explore?q=${encodeURIComponent(q)}&from=kitchen`
       : "/explore?from=kitchen";
   }, [items]);
+
+  const suggestInputValue = useMemo(
+    () => suggestInput ?? (hydrated ? pantrySuggestionInput(items) : ""),
+    [suggestInput, hydrated, items],
+  );
+
+  useEffect(() => () => suggestAbort.current?.abort(), []);
+
+  const requestSuggestions = useCallback(async () => {
+    const ingredients = parseSuggestionInput(suggestInputValue);
+    const check = checkSuggestionInput(ingredients);
+    if (!check.ok) {
+      suggestAbort.current?.abort();
+      setSuggestStatus({ kind: "invalid", message: check.error });
+      return;
+    }
+    suggestAbort.current?.abort();
+    const controller = new AbortController();
+    suggestAbort.current = controller;
+    setSuggestStatus({ kind: "loading" });
+    const result = await fetchRecipeSuggestions(ingredients, {
+      signal: controller.signal,
+    });
+    if (controller.signal.aborted) return;
+    setSuggestStatus((prev) => applyRecipeSuggestionResult(prev, result));
+  }, [suggestInputValue]);
 
   const countsByCategory = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -572,6 +614,15 @@ export function KitchenScreen() {
           </Card>
         )}
       </section>
+
+      <KitchenSuggestionsPanel
+        status={suggestStatus}
+        input={suggestInputValue}
+        onInputChange={setSuggestInput}
+        onSubmit={requestSuggestions}
+        onUsePantry={() => setSuggestInput(null)}
+        onRetry={requestSuggestions}
+      />
 
       {/* Add / edit modal */}
       {editor ? (
