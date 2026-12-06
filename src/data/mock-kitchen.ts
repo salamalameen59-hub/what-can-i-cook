@@ -5,7 +5,10 @@ import {
 import { isDiscoverableRecipe } from "@/data/mock-recipe-details";
 import { mockRecipes, type MockRecipe } from "@/data/mock-recipes";
 import type { RecipePantryMatch } from "@/lib/ingredient-matching";
-import { matchRecipeIdToPantry } from "@/lib/pantry-match";
+import {
+  assessPantryRecommendation,
+  matchRecipeIdToPantry,
+} from "@/lib/pantry-match";
 import { dietaryFitForRecipe } from "@/lib/preference-matching";
 
 export const KITCHEN_STORAGE_KEY = "wcic-kitchen-pantry-v1";
@@ -376,7 +379,11 @@ function stripFit(rows: RankedPantryMeal[]): PantryMatch[] {
   return rows.map(({ fit: _fit, ...rest }) => rest);
 }
 
-/** Rank recipes by how many ingredients you already have (≥2 ingredient hits). */
+function isStrongPantryMeal(m: PantryMatch): boolean {
+  return assessPantryRecommendation(m.recipe, m.pantryMatch).strong;
+}
+
+/** Near-complete pantry meals (shared strong rule with Home Recommended). */
 export function mealsFromPantry(
   pantry: PantryIngredient[],
   limit = 6,
@@ -384,7 +391,7 @@ export function mealsFromPantry(
 ): PantryMatch[] {
   return stripFit(
     rankMealsAgainstPantry(pantry, options)
-      .filter((m) => m.matchCount >= 2)
+      .filter(isStrongPantryMeal)
       .slice(0, limit),
   );
 }
@@ -392,17 +399,17 @@ export function mealsFromPantry(
 export type KitchenMealSuggestions = {
   /** True when My Kitchen has no saved ingredients. */
   emptyPantry: boolean;
-  /** Recipes sharing ≥2 pantry ingredients. */
+  /** Near-complete matches per `assessPantryRecommendation`. */
   strong: PantryMatch[];
   /**
-   * Closest single-ingredient overlaps — only populated when `strong` is empty
-   * and the pantry is non-empty (never invents matches).
+   * Closest overlaps (≥1 hit, still missing key ingredients) — only populated
+   * when `strong` is empty and the pantry is non-empty (never invents matches).
    */
   partial: PantryMatch[];
 };
 
 /**
- * Kitchen meal-suggestion lists: strong (≥2) first; if none, partial (≥1).
+ * Kitchen meal-suggestion lists: strong (near-complete) first; if none, partial (≥1).
  * Does not change matching identity — only how results are grouped for UI.
  */
 export function kitchenMealSuggestions(
@@ -416,7 +423,7 @@ export function kitchenMealSuggestions(
 
   const ranked = rankMealsAgainstPantry(pantry, options);
   const strong = stripFit(
-    ranked.filter((m) => m.matchCount >= 2).slice(0, limit),
+    ranked.filter(isStrongPantryMeal).slice(0, limit),
   );
   if (strong.length > 0) {
     return { emptyPantry: false, strong, partial: [] };

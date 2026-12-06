@@ -52,7 +52,9 @@ function homeRecSubtitle(home: ReturnType<typeof buildHomeRecommendations>): str
     return "Add items in My Kitchen to see live pantry match";
   }
   if (home.recommended.length === 0 || home.bestPantryPercent === 0) {
-    return "No pantry matches in the catalogue yet";
+    return home.closest.length > 0
+      ? "No near-complete matches yet — closest ideas still need key ingredients"
+      : "No pantry matches in the catalogue yet";
   }
   if (home.prefsApplied) {
     return "Prioritised by My Kitchen overlap · tastes from Profile";
@@ -143,12 +145,18 @@ console.log("\n3. Pantry with only one-ingredient matches");
     recommended: 4,
   });
   assert(
-    (home.bestPantryPercent ?? 0) > 0,
-    `Home best % > 0 for garri (got ${home.bestPantryPercent})`,
+    home.recommended.length === 0,
+    "Home Recommended empty — garri alone is not near-complete",
+  );
+  assert(home.closest.length > 0, "Home shows closest garri overlaps instead");
+  assert(
+    !homeRecSubtitle(home).includes("Prioritised by My Kitchen"),
+    "Home does not claim pantry priority for weak overlaps",
+    homeRecSubtitle(home),
   );
   assert(
-    homeRecSubtitle(home).includes("Prioritised by My Kitchen"),
-    "Home can claim pantry priority when best > 0",
+    homeRecSubtitle(home).includes("still need"),
+    "Home subtitle says closest ideas still need ingredients",
     homeRecSubtitle(home),
   );
 }

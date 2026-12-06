@@ -9,7 +9,16 @@ import {
   buildHomeRecommendations,
   isHomePantryRecommendation,
 } from "../src/lib/preference-matching";
-import type { PantryIngredient } from "../src/data/mock-kitchen";
+import {
+  kitchenMealSuggestions,
+  mealsFromPantry,
+  type PantryIngredient,
+} from "../src/data/mock-kitchen";
+import {
+  assessPantryRecommendation,
+  matchRecipeIdToPantry,
+  stillNeedIngredients,
+} from "../src/lib/pantry-match";
 
 let passed = 0;
 let failed = 0;
@@ -86,23 +95,21 @@ console.log("\n3. Weak pantry matches (single-ingredient hits)");
     pantry,
     recommended: 4,
   });
-  assert(home.recommended.length > 0, "weak overlaps still appear in Recommended");
   assert(
-    home.recommended.every(isHomePantryRecommendation),
-    "every Recommended row has matchCount ≥ 1 and % > 0",
+    home.recommended.length === 0,
+    "weak overlaps are not presented as Recommended",
+  );
+  assert(home.closest.length > 0, "weak overlaps move to closest ideas");
+  assert(
+    home.closest.every((r) => (r.pantry?.matchCount ?? 0) >= 1),
+    "closest rows are real overlaps (no zero-hit rows)",
   );
   assert(
-    home.recommended.every((r) => (r.pantry?.matchCount ?? 0) >= 1),
-    "no zero-hit rows",
+    home.closest.every((r) => !isHomePantryRecommendation(r)),
+    "closest rows are not strong matches",
   );
-  assert(
-    (home.bestPantryPercent ?? 0) > 0,
-    `bestPantryPercent > 0 (got ${home.bestPantryPercent})`,
-  );
-  assert(
-    home.recommended.length <= 4,
-    "does not exceed requested limit",
-  );
+  assert(home.closest.length <= 4, "closest does not exceed requested limit");
+  assert(home.bestPantryPercent === 0, "bestPantryPercent reflects empty Recommended");
 }
 
 console.log("\n4. Genuine multi-ingredient matches");
@@ -146,6 +153,79 @@ console.log("\n5. Prefs-only (no pantry arg) still fills Recommended");
   assert(home.bestPantryPercent === null, "bestPantryPercent null without pantry");
   assert(home.recommended.length === 4, "prefs-only still fills slots");
   assert(home.pantryEmpty === false, "pantryEmpty false when pantry omitted");
+}
+
+console.log("\n6. Tester pantry: egg, plantain, onion, pepper");
+{
+  const pantry = ["egg", "plantain", "onion", "pepper"].map((n) => pantryItem(n));
+  const beans = matchRecipeIdToPantry("beans-ripe-plantain", pantry);
+  assert(beans.percent === 30, `beans-ripe-plantain raw match ~30% (got ${beans.percent})`);
+  assert(beans.missing.includes("Beans"), "Beans is missing");
+  assert(
+    !beans.available.some((n) => /egg/i.test(n)),
+    "egg is not used by beans-ripe-plantain",
+  );
+  const beansAssess = assessPantryRecommendation(
+    { id: "beans-ripe-plantain", title: "Nigerian beans and ripe plantain" },
+    beans,
+  );
+  assert(!beansAssess.strong, "beans-ripe-plantain is not a strong match");
+  assert(
+    beansAssess.keyMissing.includes("Beans"),
+    "Beans flagged as a key missing ingredient",
+    beansAssess.keyMissing.join(", "),
+  );
+  const beansNeed = stillNeedIngredients(beans);
+  assert(beansNeed.includes("Beans"), "card Still need lists Beans");
+  assert(
+    !beansNeed.some((n) => /salt|water|stock cube|oil|optional/i.test(n)),
+    "Still need omits staples and optional lines",
+    beansNeed.join(", "),
+  );
+
+  const home = buildHomeRecommendations(emptyPrefs, { pantry, recommended: 10 });
+  const homeIds = home.recommended.map((r) => r.recipe.id);
+  assert(
+    !homeIds.includes("beans-ripe-plantain"),
+    "beans-ripe-plantain not in Home Recommended",
+    homeIds.join(", "),
+  );
+  assert(
+    homeIds.includes("shakshuka-skillet"),
+    "shakshuka-skillet stays in Home Recommended",
+    homeIds.join(", "),
+  );
+  const shak = home.recommended.find((r) => r.recipe.id === "shakshuka-skillet");
+  assert(
+    (shak?.pantry?.percent ?? 0) >= 50 &&
+      (shak?.pantry?.available ?? []).some((n) => /egg/i.test(n)),
+    "shakshuka ~50% with egg used",
+  );
+  assert(
+    home.recommended.every(isHomePantryRecommendation),
+    "every Home Recommended row passes the shared strong rule",
+  );
+
+  const kitchen = kitchenMealSuggestions(pantry, 10);
+  const strongIds = kitchen.strong.map((m) => m.recipe.title);
+  assert(
+    !kitchen.strong.some(
+      (m) =>
+        m.recipe.id === "beans-ripe-plantain" ||
+        /beans and ripe plantain/i.test(m.recipe.title),
+    ),
+    "beans-ripe-plantain not in Kitchen strong",
+    strongIds.join(", "),
+  );
+  assert(
+    kitchen.strong.some((m) => /shakshuka/i.test(m.recipe.title)),
+    "shakshuka stays in Kitchen strong",
+    strongIds.join(", "),
+  );
+  assert(
+    mealsFromPantry(pantry, 10).length === kitchen.strong.length,
+    "mealsFromPantry agrees with Kitchen strong",
+  );
 }
 
 console.log(`\nHome Recommended tests: ${passed} passed, ${failed} failed`);
