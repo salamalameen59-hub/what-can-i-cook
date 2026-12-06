@@ -107,6 +107,15 @@ export type TemporaryRecipeSuggestion = ValidatedRecipeSuggestion & {
   claim_overridden: boolean;
 };
 
+/**
+ * What the UI may render for a suggestion: the classifier's output plus the
+ * temporary id and flags. The source's claimed tier is deliberately absent.
+ */
+export type DisplayRecipeSuggestion = Omit<
+  TemporaryRecipeSuggestion,
+  "claimed_match_tier" | "claim_overridden"
+>;
+
 export type SuggestRecipesSuccessBody = {
   ok: true;
   provider: "mock";
