@@ -16,6 +16,7 @@ import {
   readRaw,
   writeRaw,
 } from "@/lib/safe-storage";
+import { isRecipeSuggestionId } from "@/lib/recipe-suggestion-types";
 
 function isMealSlot(value: unknown): value is MealSlot {
   return value === "breakfast" || value === "lunch" || value === "dinner";
@@ -35,6 +36,7 @@ export function recoverMealPlan(value: unknown): MealPlan | null {
     )) {
       if (!isMealSlot(slot)) continue;
       if (typeof recipeId !== "string" || !recipeId) continue;
+      if (isRecipeSuggestionId(recipeId)) continue;
       slots[slot] = recipeId;
     }
     if (Object.keys(slots).length === 0) continue;
@@ -94,8 +96,13 @@ export function loadMealPlan(): MealPlan {
   return recovered;
 }
 
+/** Persist the plan. Slots holding a temporary `suggest:` id are dropped. */
 export function saveMealPlan(plan: MealPlan): void {
-  writeRaw(getLocalStorage(), PLANNER_STORAGE_KEY, JSON.stringify(plan));
+  writeRaw(
+    getLocalStorage(),
+    PLANNER_STORAGE_KEY,
+    JSON.stringify(recoverMealPlan(plan) ?? {}),
+  );
 }
 
 export type PurchasedMap = Record<string, boolean>;

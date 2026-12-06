@@ -18,6 +18,7 @@ import {
 } from "@/data/mock-recipes";
 import type { PantryIngredient } from "@/data/mock-kitchen";
 import { mealsFromPantry } from "@/data/mock-kitchen";
+import { isRecipeSuggestionId } from "@/lib/recipe-suggestion-types";
 
 export const PLANNER_STORAGE_KEY = "wcic-meal-plan-v1";
 export const SHOPPING_PURCHASED_KEY = "wcic-shopping-purchased-v1";
@@ -360,6 +361,8 @@ export function setSlot(
 ): MealPlan {
   // Hidden recipes can stay where they already are, but never be newly placed.
   if (recipeId && isRecipeHidden(recipeId)) return plan;
+  // Temporary suggestions are never plannable.
+  if (recipeId && isRecipeSuggestionId(recipeId)) return plan;
   const next: MealPlan = { ...plan };
   const day = { ...(next[date] ?? {}) };
   if (recipeId) {

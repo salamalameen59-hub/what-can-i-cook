@@ -6,6 +6,7 @@ import {
   writeRaw,
   type StorageLike,
 } from "@/lib/safe-storage";
+import { isRecipeSuggestionId } from "@/lib/recipe-suggestion-types";
 
 /** Same key as before — value shape migrates from single session → multi map. */
 export const COOK_SESSION_KEY = "wcic-cook-session-v1";
@@ -68,6 +69,7 @@ export function isCookSession(value: unknown): value is CookSession {
   const coreOk =
     typeof v.recipeId === "string" &&
     v.recipeId.length > 0 &&
+    !isRecipeSuggestionId(v.recipeId) &&
     typeof v.stepIndex === "number" &&
     Number.isFinite(v.stepIndex) &&
     typeof v.paused === "boolean" &&
@@ -309,8 +311,10 @@ export function loadCookSession(recipeId: string): CookSession | null {
 /**
  * Upsert one recipe’s session without clearing others.
  * Completing / clearing another recipe is unaffected.
+ * A temporary `suggest:` recipe id is refused: no write.
  */
 export function saveCookSession(session: CookSession): void {
+  if (isRecipeSuggestionId(session.recipeId)) return;
   const storage = getLocalStorage();
   const { map, raw } = readMap(storage);
   // If raw was corrupt and map empty, start a fresh multi map (new writes).

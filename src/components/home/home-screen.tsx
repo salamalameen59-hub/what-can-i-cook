@@ -32,6 +32,7 @@ import {
   PROFILE_SEED,
   type ProfilePrefs,
 } from "@/lib/profile-storage";
+import { recipeDetailHref } from "@/lib/recipe-routes";
 import type { PantryIngredient } from "@/data/mock-kitchen";
 import Image from "next/image";
 import Link from "next/link";
@@ -67,7 +68,8 @@ export function HomeScreen() {
 
   const openRecipe = useCallback(
     (id: string) => {
-      router.push(`/recipe/${id}`);
+      const href = recipeDetailHref(id);
+      if (href) router.push(href);
     },
     [router],
   );
