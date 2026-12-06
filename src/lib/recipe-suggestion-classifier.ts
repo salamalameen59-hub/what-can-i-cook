@@ -5,7 +5,10 @@
  * submitted, then the match tier is derived from the corrected buckets:
  *
  * Buckets (first rule that applies wins; claims from all three lists are
- * processed user → basics → extras, duplicates by ingredient identity dropped):
+ * processed user → basics → extras, duplicates by ingredient identity dropped;
+ * a compound entry such as "salt and pepper" or "butter, milk & cheese" is
+ * split and each part is bucketed on its own, unless the user submitted the
+ * compound itself):
  *   1. Matches a submitted user ingredient (`ingredientNamesMatch`)
  *      → `matched_user_ingredients`, wherever the claim put it.
  *   2. Otherwise an allowed pantry basic (default: `isPantryStapleIngredient`)
@@ -18,6 +21,8 @@
  *   4. Every key ingredient named in the title that the user did not submit,
  *      is not an allowed basic, and is not already accounted for by a matched
  *      or major entry is added as a `major` extra (`title_key_not_listed`).
+ *      A qualified title key ("Kidney bean …", "Sweet potato …") requires
+ *      the qualified name; the generic word alone ("beans") does not cover it.
  *
  * Key ingredient (`isSuggestionKeyIngredient`): named in the title, a main
  * protein / legume (incl. black-eyed peas), a starch / grain / tuber, a sauce
@@ -185,32 +190,108 @@ export function isSuggestionKeyIngredient(
 }
 
 /**
- * Key ingredients named in the title, as `{ display, canonical }`. Single
- * words use the intrinsic key rule; 2–3 word runs only match `KEY_PHRASES`.
+ * Title words before a key word that never narrow it to another ingredient:
+ * connectors, cooking methods and dish styles ("Egg fried rice", "Jollof
+ * rice"). Any other preceding word is treated as a qualifier.
  */
-function titleKeyIngredients(
-  title: string,
-): Array<{ display: string; canonical: string }> {
+const NON_QUALIFIER_WORDS = new Set([
+  "a", "an", "and", "the", "with", "in", "on", "of", "or", "n", "plus",
+  "over", "style",
+  "fried", "fry", "stir", "roast", "roasted", "grilled", "grill", "boiled",
+  "steamed", "mashed", "toasted", "sauteed", "saute", "stewed", "spiced",
+  "spicy", "peppered", "curried", "creamy", "crispy", "crunchy", "cheesy",
+  "easy", "quick", "simple", "classic", "homemade", "savory", "savoury",
+  "hot", "leftover", "one", "pot", "pan", "sheet", "jollof", "nigerian",
+  "party", "breakfast", "lunch", "dinner", "special",
+]);
+
+/**
+ * Qualifiers that always name a different variety, even when the same word
+ * appears in an unrelated owned item (user "red onion" vs "Red bean stew").
+ */
+const VARIETY_QUALIFIERS = new Set([
+  "kidney", "sweet", "basmati", "jasmine", "brown", "wild", "ofada",
+  "smoked", "black", "red", "green", "honey", "baked", "pinto", "navy",
+  "lima", "cannellini", "mung", "quail",
+]);
+
+type TitleKey = {
+  display: string;
+  canonical: string;
+  /** Preceding title word that may narrow the key ("kidney" bean). */
+  qualifier?: string;
+};
+
+/**
+ * Key ingredients named in the title. Single words use the intrinsic key
+ * rule; 2–3 word runs only match `KEY_PHRASES`.
+ */
+function titleKeyIngredients(title: string): TitleKey[] {
   const words = titleWords(title);
-  const out: Array<{ display: string; canonical: string }> = [];
+  const out: TitleKey[] = [];
   const seen = new Set<string>();
-  const add = (display: string, canonical: string) => {
-    if (seen.has(canonical)) return;
-    seen.add(canonical);
-    out.push({ display, canonical });
+  const add = (key: TitleKey) => {
+    if (seen.has(key.canonical)) return;
+    seen.add(key.canonical);
+    out.push(key);
   };
-  for (const w of words) {
+  words.forEach((w, i) => {
     const canonical = normalizeIngredientName(w);
-    if (isIntrinsicKey(canonical)) add(w, canonical);
-  }
+    if (!isIntrinsicKey(canonical)) return;
+    const prev = words[i - 1];
+    const qualifies =
+      prev != null &&
+      !NON_QUALIFIER_WORDS.has(prev) &&
+      !isIntrinsicKey(normalizeIngredientName(prev)) &&
+      normalizeIngredientName(`${prev} ${w}`) !== canonical;
+    add({ display: w, canonical, ...(qualifies ? { qualifier: prev } : {}) });
+  });
   for (let n = 2; n <= 3; n++) {
     for (let i = 0; i + n <= words.length; i++) {
       const display = words.slice(i, i + n).join(" ");
       const canonical = normalizeIngredientName(display);
-      if (KEY_PHRASES.has(canonical)) add(display, canonical);
+      if (KEY_PHRASES.has(canonical)) add({ display, canonical });
     }
   }
   return out;
+}
+
+/**
+ * The ingredient a title key actually requires. A qualifier is dropped only
+ * when it names a separate ingredient already owned or listed ("egg" in
+ * "Egg noodles", "coconut" with coconut milk listed); otherwise the generic
+ * word alone ("beans") must not satisfy the qualified one ("kidney bean").
+ */
+function requiredTitleKey(
+  key: TitleKey,
+  ownedOrListed: string[],
+): { display: string; canonical: string; qualified: boolean } {
+  const q = key.qualifier;
+  if (!q) return { ...key, qualified: false };
+  const qCanonical = normalizeIngredientName(q);
+  const separate =
+    !VARIETY_QUALIFIERS.has(q) &&
+    ownedOrListed.some((n) =>
+      normalizeIngredientName(n).split(" ").includes(qCanonical),
+    );
+  if (separate) {
+    return { display: key.display, canonical: key.canonical, qualified: false };
+  }
+  const display = `${q} ${key.display}`;
+  return { display, canonical: normalizeIngredientName(display), qualified: true };
+}
+
+/**
+ * Parts of a compound entry ("salt and pepper", "garlic, ginger & cheese"),
+ * or `[]` when the name is a single ingredient. "or" is not split: it names
+ * alternatives, not two required items.
+ */
+function compoundParts(name: string): string[] {
+  const parts = name
+    .split(/\s*(?:,|&|\+|\band\b)\s*/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.length > 1 ? parts : [];
 }
 
 /** Mirrors the prepared-form tokens in ingredient matching ("rice flour" ≠ rice). */
@@ -254,7 +335,7 @@ export function classifyRecipeSuggestion(
     .filter(Boolean);
   const recipeRef: RecipeRef = { id: "", title: claim.title };
 
-  const pending: PendingClaim[] = [
+  const claimed: PendingClaim[] = [
     ...claim.matched_user_ingredients.map((name) => ({
       name,
       from: "matched_user_ingredients" as const,
@@ -275,6 +356,29 @@ export function classifyRecipeSuggestion(
   const extras: ExtraIngredient[] = [];
   const corrections: SuggestionCorrection[] = [];
   const placed: string[] = [];
+
+  // Each part of a compound entry is verified on its own, so one entry can
+  // neither pass as two basics nor count as a single major extra. Only a
+  // compound the user submitted verbatim stays whole.
+  const pending: PendingClaim[] = [];
+  for (const item of claimed) {
+    const name = typeof item.name === "string" ? item.name.trim() : "";
+    const parts = compoundParts(name);
+    if (
+      parts.length === 0 ||
+      userIngredients.some((u) => ingredientNamesMatch(name, u))
+    ) {
+      pending.push(item);
+      continue;
+    }
+    corrections.push({
+      name,
+      from: item.from,
+      to: null,
+      reason: "compound_split",
+    });
+    for (const part of parts) pending.push({ ...item, name: part });
+  }
 
   for (const item of pending) {
     const name = typeof item.name === "string" ? item.name.trim() : "";
@@ -365,8 +469,21 @@ export function classifyRecipeSuggestion(
     ...matched,
     ...extras.filter((e) => e.importance === "major").map((e) => e.name),
   ];
-  for (const { display, canonical } of titleKeyIngredients(claim.title)) {
-    if (userIngredients.some((u) => ingredientNamesMatch(canonical, u))) continue;
+  const ownedOrListed = [...userIngredients, ...basics, ...accounted];
+  for (const key of titleKeyIngredients(claim.title)) {
+    const { display, canonical, qualified } = requiredTitleKey(
+      key,
+      ownedOrListed,
+    );
+    if (
+      userIngredients.some(
+        (u) =>
+          ingredientNamesMatch(canonical, u) ||
+          (qualified && entryCovers(u, canonical)),
+      )
+    ) {
+      continue;
+    }
     if (isAllowedBasic(canonical, options.allowedPantryBasics)) continue;
     if (accounted.some((a) => entryCovers(a, canonical))) continue;
     extras.push({ name: display, importance: "major" });

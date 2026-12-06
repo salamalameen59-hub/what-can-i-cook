@@ -54,9 +54,13 @@ export type SuggestionBucket =
 export type SuggestionCorrection = {
   name: string;
   from: SuggestionBucket | "title";
-  /** `null` when the claim was dropped as empty or a duplicate. */
+  /**
+   * `null` when the claim was dropped as empty or a duplicate, or replaced
+   * by its parts (`compound_split`).
+   */
   to: SuggestionBucket | null;
   reason:
+    | "compound_split"
     | "not_in_user_ingredients"
     | "not_an_allowed_basic"
     | "user_has_ingredient"

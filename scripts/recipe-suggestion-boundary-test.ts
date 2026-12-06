@@ -36,6 +36,7 @@ function check(cond: boolean, name: string, detail?: string) {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- no open gaps; kept for tracking new ones
 function gap(id: string, cond: boolean, name: string, detail?: string) {
   if (cond) {
     failed += 1;
@@ -297,16 +298,96 @@ console.log("\nA6. Title-named key ingredient the user lacks → never Exact");
       { allowedPantryBasics: ["salt", "rice"] },
     );
     check(basic.match_tier === "exact_match", "A6 control: rice explicitly approved as a basic → Exact", basic.match_tier);
-    const userBeans = classifyRecipeSuggestion(
-      claim("Kidney bean and egg stew", ["egg", "onion", "pepper", "tomatoes"], ["salt"]),
-      ["egg", "onion", "pepper", "beans", "tomatoes"],
+  }
+}
+
+console.log("\nA7. Generic pantry item never covers a qualified title key (was GAP-TITLE-QUALIFIER)");
+{
+  const kidneyPantry = ["egg", "onion", "pepper", "beans", "tomatoes"];
+  const userBeans = classifyRecipeSuggestion(
+    claim("Kidney bean and egg stew", ["egg", "onion", "pepper", "tomatoes"], ["salt"]),
+    kidneyPantry,
+  );
+  check(userBeans.match_tier !== "exact_match", "A7 user 'beans' does not cover title 'kidney bean' → not Exact", userBeans.match_tier);
+  check(userBeans.match_tier === "needs_extra_items", "A7 → Needs Extra", userBeans.match_tier);
+  check(importanceOf(userBeans, "kidney bean") === "major", "A7 'kidney bean' added as a major extra", userBeans.extra_ingredients_needed.map((e) => e.name).join());
+  check(
+    userBeans.corrections.some((c) => c.name === "kidney bean" && c.from === "title" && c.reason === "title_key_not_listed"),
+    "A7 'kidney bean' logged as title_key_not_listed",
+  );
+  check(!has(owned(userBeans), "kidney bean"), "A7 'kidney bean' never owned");
+
+  // Would be Close if generic beans covered the title: one non-key extra.
+  const withGinger = classifyRecipeSuggestion(
+    claim("Kidney bean and egg stew", ["egg", "onion", "pepper", "tomatoes"], ["salt"], [major("ginger")]),
+    kidneyPantry,
+  );
+  check(withGinger.match_tier === "needs_extra_items", "A7 + one non-key extra (ginger) → Needs Extra, not Close", withGinger.match_tier);
+
+  // Claim lists the generic beans as the user's: still not the title's kidney beans.
+  const listedGeneric = classifyRecipeSuggestion(
+    claim("Kidney bean and egg stew", ["egg", "onion", "pepper", "tomatoes", "beans"], ["salt"]),
+    kidneyPantry,
+  );
+  check(listedGeneric.matched_user_ingredients.includes("beans"), "A7 user's generic beans stay matched");
+  check(importanceOf(listedGeneric, "kidney bean") === "major", "A7 matched generic 'beans' does not cover title 'kidney bean'");
+  check(listedGeneric.match_tier === "needs_extra_items", "A7 → Needs Extra", listedGeneric.match_tier);
+
+  const qualifiedCases: Array<[string, string, string]> = [
+    ["Sweet potato and egg hash", "potato", "sweet potato"],
+    ["Basmati rice with egg and onion", "rice", "basmati rice"],
+    ["Brown rice and egg bowl", "rice", "brown rice"],
+    ["Smoked fish and egg stew", "fish", "smoked fish"],
+    ["Honey bean and egg porridge", "beans", "honey bean"],
+    ["Black bean and egg skillet", "beans", "black bean"],
+  ];
+  for (const [title, generic, required] of qualifiedCases) {
+    const pantry = ["egg", "onion", "pepper", "tomatoes", generic];
+    const v = classifyRecipeSuggestion(
+      claim(title, ["egg", "onion", "pepper", "tomatoes", generic], ["salt"]),
+      pantry,
     );
-    gap(
-      "GAP-TITLE-QUALIFIER",
-      userBeans.match_tier !== "exact_match",
-      "A6 user 'beans' should not cover title 'kidney bean'",
-      `got ${userBeans.match_tier}; the title scan checks single words, so generic "bean" covers it`,
+    check(v.match_tier === "needs_extra_items", `A7 "${title}" with user "${generic}" → Needs Extra`, v.match_tier);
+    check(importanceOf(v, required) === "major", `A7 "${required}" added as a major extra`, v.extra_ingredients_needed.map((e) => e.name).join());
+    const close = classifyRecipeSuggestion(
+      claim(title, ["egg", "onion", "pepper", "tomatoes", generic], ["salt"], [major("ginger")]),
+      pantry,
     );
+    check(close.match_tier === "needs_extra_items", `A7 "${title}" + one non-key extra → not Close`, close.match_tier);
+  }
+
+  // A variety word in an unrelated owned item does not drop the qualifier.
+  {
+    const v = classifyRecipeSuggestion(
+      claim("Red bean and egg stew", ["egg", "red onion", "tomatoes", "beans"], ["salt"]),
+      ["egg", "red onion", "tomatoes", "beans"],
+    );
+    check(importanceOf(v, "red bean") === "major", "A7 user 'red onion' does not let 'beans' cover title 'red bean'");
+    check(v.match_tier === "needs_extra_items", "A7 → Needs Extra", v.match_tier);
+  }
+
+  // Controls: the qualified item is owned, or the preceding word is not a qualifier.
+  const controls: Array<[string, string, string[], string[]]> = [
+    ["user kidney beans cover title 'kidney bean'", "Kidney bean and egg stew", ["egg", "onion", "kidney beans", "tomatoes"], ["egg", "onion", "kidney beans", "tomatoes"]],
+    ["user 'red kidney beans' cover title 'kidney bean'", "Kidney bean and egg stew", ["egg", "onion", "red kidney beans", "tomatoes"], ["egg", "onion", "red kidney beans", "tomatoes"]],
+    ["user sweet potatoes cover 'sweet potato'", "Sweet potato and egg hash", ["egg", "onion", "sweet potatoes"], ["egg", "onion", "sweet potatoes"]],
+    ["cooking method: 'fried' rice is plain rice", "Egg fried rice", ["egg", "onion", "rice"], ["egg", "onion", "rice"]],
+    ["dish style: 'jollof' rice is plain rice", "Jollof rice with egg", ["egg", "onion", "tomatoes", "rice"], ["egg", "onion", "tomatoes", "rice"]],
+    ["connector: 'and' beans", "Plantain and beans", ["plantain", "onion", "beans"], ["plantain", "onion", "beans"]],
+    ["separate owned ingredient: egg noodles", "Plantain and egg noodles", ["plantain", "egg", "noodles"], ["plantain", "egg", "noodles"]],
+    ["separate listed ingredient: coconut milk + rice", "Coconut rice with egg", ["egg", "rice", "coconut milk"], ["egg", "rice", "coconut milk"]],
+    ["prep word that normalizes away: dried fish", "Dried fish and egg stew", ["egg", "onion", "tomatoes", "fish"], ["egg", "onion", "tomatoes", "fish"]],
+  ];
+  for (const [label, title, matched, pantry] of controls) {
+    const v = classifyRecipeSuggestion(claim(title, matched, ["salt"]), pantry);
+    check(v.match_tier === "exact_match", `A7 control: ${label} → Exact`, `${v.match_tier} ${v.extra_ingredients_needed.map((e) => e.name).join()}`);
+  }
+  {
+    const v = classifyRecipeSuggestion(
+      claim("Coconut rice with egg", ["egg", "rice"], ["salt"]),
+      ["egg", "rice"],
+    );
+    check(v.match_tier !== "exact_match", "A7 'Coconut rice' with no coconut owned or listed → not Exact", v.match_tier);
   }
 }
 
@@ -620,22 +701,130 @@ console.log("\nD. Normalization gaps fail safe (no false collisions)");
       ["egg", "plantain", "onion"],
     );
     check(!v.matched_user_ingredients.includes("salt and pepper"), "D5 'salt and pepper' not matched to a user item");
+    check(!v.matched_user_ingredients.includes("pepper"), "D5 its pepper part is not matched (user has no pepper)");
+    check(importanceOf(v, "pepper") === "major", "D5 unowned pepper part → major extra");
+    check(v.match_tier !== "exact_match", "D5 → not Exact", v.match_tier);
+  }
+  // Each part is verified on its own (was GAP-COMPOUND-BASIC).
+  for (const compound of ["salt and pepper", "salt & pepper", "Salt And Pepper", "salt, pepper"]) {
+    const v = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ALL_TESTER, [compound]),
+      TESTER_PANTRY,
+    );
+    check(!owned(v).includes(compound), `D5 "${compound}" is never owned as one entry`);
+    const isSaltOnly = (b: string[]) => b.length === 1 && ingredientNamesMatch(b[0]!, "salt");
+    const majorPepper = (r: ValidatedRecipeSuggestion) =>
+      r.extra_ingredients_needed.some((e) => ingredientNamesMatch(e.name, "pepper") && e.importance === "major");
+    check(isSaltOnly(v.assumed_pantry_basics), `D5 "${compound}": only the salt part is a basic`, v.assumed_pantry_basics.join());
+    check(
+      v.corrections.some((c) => c.name === compound && c.reason === "compound_split"),
+      `D5 "${compound}" logged as compound_split`,
+    );
+    check(v.match_tier === "exact_match", `D5 "${compound}" with submitted pepper → Exact`, v.match_tier);
+
+    const noPepper = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ["egg", "plantain", "onion"], [compound]),
+      ["egg", "plantain", "onion"],
+    );
+    check(isSaltOnly(noPepper.assumed_pantry_basics), `D5 "${compound}" without user pepper: pepper is not a basic`, noPepper.assumed_pantry_basics.join());
+    check(majorPepper(noPepper), `D5 "${compound}" without user pepper: pepper → major extra`);
+    check(noPepper.match_tier !== "exact_match", `D5 "${compound}" without user pepper → not Exact (fails safe)`, noPepper.match_tier);
   }
   {
-    const v = classifyRecipeSuggestion(
+    const strict = classifyRecipeSuggestion(
       claim("Egg and plantain hash", ALL_TESTER, ["salt and pepper"]),
       TESTER_PANTRY,
+      { allowedPantryBasics: ["oil"] },
     );
-    check(!v.matched_user_ingredients.includes("salt and pepper"), "D5 compound basic does not collide with user's pepper");
-    check(!owned(v).includes("salt and pepper"), "D5 compound basic is not owned (fails safe)");
-    check(importanceOf(v, "salt and pepper") === "major", "D5 compound basic → major extra");
-    check(v.match_tier !== "exact_match", "D5 compound basic → not Exact (fails safe)", v.match_tier);
-    gap("GAP-COMPOUND-BASIC", v.match_tier === "exact_match", "D5 'salt and pepper' as a basic keeps Exact", `got ${v.match_tier}, importance ${importanceOf(v, "salt and pepper")}`);
-    const amp = classifyRecipeSuggestion(
-      claim("Egg and plantain hash", ALL_TESTER, ["salt & pepper"]),
+    check(importanceOf(strict, "salt") === "major", "D5 strict list without salt: salt part → major extra");
+    check(strict.match_tier !== "exact_match", "D5 strict list without salt → not Exact", strict.match_tier);
+    const literal = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ["egg", "plantain", "onion", "salt and pepper"], ["oil"]),
+      ["egg", "plantain", "onion", "salt and pepper"],
+    );
+    check(literal.matched_user_ingredients.includes("salt and pepper"), "D5 control: user submitted 'salt and pepper' verbatim → matched whole");
+    check(literal.match_tier === "exact_match", "D5 control → Exact", literal.match_tier);
+  }
+}
+
+console.log("\nF. Compound entries: every part counts (no undercounted majors)");
+{
+  const single = classifyRecipeSuggestion(
+    claim("Egg and plantain hash", ALL_TESTER, ["salt"], [major("butter")]),
+    TESTER_PANTRY,
+  );
+  check(single.match_tier === "close_match", "F0 control: one non-key major (butter) → Close", single.match_tier);
+
+  const majorCompounds: Array<[string, string[]]> = [
+    ["butter and milk", ["butter", "milk"]],
+    ["butter & milk", ["butter", "milk"]],
+    ["butter + milk", ["butter", "milk"]],
+    ["Butter And Milk", ["Butter", "Milk"]],
+    ["garlic, ginger and cheese", ["garlic", "ginger", "cheese"]],
+  ];
+  for (const [compound, parts] of majorCompounds) {
+    for (const [label, c] of [
+      ["major extra", claim("Egg and plantain hash", ALL_TESTER, ["salt"], [major(compound)])],
+      ["claimed basic", claim("Egg and plantain hash", ALL_TESTER, ["salt", compound])],
+      ["claimed user item", claim("Egg and plantain hash", [...ALL_TESTER, compound], ["salt"])],
+    ] as const) {
+      const v = classifyRecipeSuggestion(c, TESTER_PANTRY);
+      const majors = v.extra_ingredients_needed.filter((e) => e.importance === "major").map((e) => e.name);
+      check(majors.join() === parts.join(), `F1 "${compound}" as ${label} → ${parts.length} major extras`, majors.join());
+      check(v.match_tier === "needs_extra_items", `F1 "${compound}" as ${label} → Needs Extra (not Close / Exact)`, v.match_tier);
+      check(!owned(v).some((n) => parts.some((p) => ingredientNamesMatch(n, p))), `F1 "${compound}" as ${label}: no part owned`);
+    }
+  }
+  // Minimum-Close boundary: 2 matched + one compound of two missing items.
+  {
+    const v = classifyRecipeSuggestion(
+      claim("Egg and onion scramble", ["egg", "onion"], ["salt"], [major("tomato and spinach")]),
       TESTER_PANTRY,
     );
-    check(amp.assumed_pantry_basics.includes("salt & pepper"), "D5 'salt & pepper' is a staple ('salt pepper')");
+    check(v.match_tier === "needs_extra_items", "F2 2 matched + 'tomato and spinach' → Needs Extra (2 majors, not Close)", v.match_tier);
+  }
+  // A compound hiding a key ingredient.
+  for (const compound of ["salt and rice", "salt and chicken", "oil and tomato paste"]) {
+    const v = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ALL_TESTER, [compound]),
+      TESTER_PANTRY,
+    );
+    check(v.match_tier === "needs_extra_items", `F3 basic "${compound}" → Needs Extra`, v.match_tier);
+  }
+  // Garnish compounds: parts stay garnishes, but a key part is still major.
+  {
+    const herbs = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ALL_TESTER, ["salt"], [garnish("parsley and chives")]),
+      TESTER_PANTRY,
+    );
+    check(
+      herbs.extra_ingredients_needed.every((e) => e.importance === "optional_garnish") && herbs.extra_ingredients_needed.length === 2,
+      "F4 'parsley and chives' garnish → two optional garnishes",
+      herbs.extra_ingredients_needed.map((e) => `${e.name}:${e.importance}`).join(),
+    );
+    const hidden = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ALL_TESTER, ["salt"], [garnish("parsley and chicken")]),
+      TESTER_PANTRY,
+    );
+    check(importanceOf(hidden, "chicken") === "major", "F4 'parsley and chicken' garnish: chicken part → major");
+    check(hidden.match_tier === "needs_extra_items", "F4 → Needs Extra", hidden.match_tier);
+  }
+  // A compound of submitted items splits into matched parts.
+  {
+    const v = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ["egg and plantain", "onion", "pepper"], ["salt"]),
+      TESTER_PANTRY,
+    );
+    check(v.matched_user_ingredients.join() === "egg,plantain,onion,pepper", "F5 'egg and plantain' → egg and plantain matched separately", v.matched_user_ingredients.join());
+    check(v.match_tier === "exact_match", "F5 → Exact", v.match_tier);
+  }
+  // "or" names alternatives: kept as one entry.
+  {
+    const v = classifyRecipeSuggestion(
+      claim("Egg and plantain hash", ALL_TESTER, ["salt", "water or stock"]),
+      TESTER_PANTRY,
+    );
+    check(v.assumed_pantry_basics.includes("water or stock"), "F6 'water or stock' stays one staple");
   }
 }
 
