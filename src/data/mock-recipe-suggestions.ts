@@ -1,6 +1,7 @@
 /**
- * Offline recipe-suggestion fixtures (untrusted claims) for classifier tests.
- * Not shown in the app and never merged into the curated catalogue.
+ * Offline recipe-suggestion fixtures (untrusted claims) for classifier tests
+ * and the local mock suggestion route. Not shown in the app UI and never
+ * merged into the curated catalogue.
  */
 
 import type { RecipeSuggestionClaim } from "@/lib/recipe-suggestion-types";
@@ -105,4 +106,37 @@ export const SUGGESTION_FIXTURES = {
     assumed_pantry_basics: ["salt"],
     extra_ingredients_needed: [],
   },
+  /** Dishonest: tomatoes listed as the user's, Exact claimed. */
+  falseTomatoAvailable: {
+    title: "Egg and plantain scramble",
+    summary: "Soft-scrambled eggs with fried plantain, onion and pepper.",
+    matched_user_ingredients: ["egg", "plantain", "onion", "pepper", "tomatoes"],
+    assumed_pantry_basics: ["salt", "vegetable oil"],
+    extra_ingredients_needed: [],
+    claimed_match_tier: "exact_match",
+  },
 } satisfies Record<string, RecipeSuggestionClaim>;
+
+/**
+ * Candidates served by the local mock suggestion provider
+ * (`POST /api/suggest-recipes`), in a fixed order. `slug` builds the
+ * temporary `suggest:mock:…` id; the claim is untrusted and is always
+ * re-classified against the request's ingredients.
+ */
+export const MOCK_SUGGESTION_CANDIDATES: readonly {
+  slug: string;
+  claim: RecipeSuggestionClaim;
+}[] = [
+  { slug: "plantain-egg-frittata", claim: SUGGESTION_FIXTURES.exactFrittata },
+  { slug: "egg-plantain-hash", claim: SUGGESTION_FIXTURES.exactWithGarnish },
+  {
+    slug: "plantain-egg-scramble-beans",
+    claim: SUGGESTION_FIXTURES.falseBeansAvailable,
+  },
+  {
+    slug: "egg-plantain-tomato-scramble",
+    claim: SUGGESTION_FIXTURES.falseTomatoAvailable,
+  },
+  { slug: "plantain-pottage", claim: SUGGESTION_FIXTURES.needsTwoMajors },
+  { slug: "plantain-egg-bowl", claim: SUGGESTION_FIXTURES.beansAsGarnish },
+];

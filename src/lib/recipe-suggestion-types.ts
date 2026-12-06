@@ -82,3 +82,40 @@ export type ValidatedRecipeSuggestion = {
   match_label: string;
   corrections: SuggestionCorrection[];
 };
+
+/** Prefix for temporary suggestion ids. Never a curated or `ext:` id. */
+export const SUGGESTION_ID_PREFIX = "suggest:" as const;
+
+export function isRecipeSuggestionId(id: string): boolean {
+  return id.startsWith(SUGGESTION_ID_PREFIX);
+}
+
+export const SUGGESTION_NOTICE =
+  "Mock suggestion · temporary · not a curated What Can I Cook? recipe · not saved" as const;
+
+/** One classified suggestion as returned by `POST /api/suggest-recipes`. */
+export type TemporaryRecipeSuggestion = ValidatedRecipeSuggestion & {
+  /** `suggest:<provider>:<slug>` — not usable with Cook, Planner or favourites. */
+  id: string;
+  provider: "mock";
+  mock: true;
+  temporary: true;
+  curated: false;
+  /** The source's own tier, kept only for audit; never used for display. */
+  claimed_match_tier: string | null;
+  /** True when the source claimed a tier the classifier did not assign. */
+  claim_overridden: boolean;
+};
+
+export type SuggestRecipesSuccessBody = {
+  ok: true;
+  provider: "mock";
+  mock: true;
+  temporary: true;
+  curated: false;
+  persisted: false;
+  notice: typeof SUGGESTION_NOTICE;
+  /** Sanitised ingredients every suggestion was classified against. */
+  ingredients: string[];
+  suggestions: TemporaryRecipeSuggestion[];
+};
