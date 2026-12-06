@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalDiscoverySection } from "@/components/home/external-discovery-section";
-import { RecipeCard } from "@/components/home/recipe-card";
+import { CookNowCue, RecipeCard } from "@/components/home/recipe-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -236,26 +236,22 @@ export function HomeScreen() {
   }
 
   return (
-    <div className="flex flex-col gap-8 pb-2">
+    <div className="flex flex-col gap-7 pb-2">
       {/* 1. Greeting */}
-      <section className="animate-rise space-y-2">
-        <p className="text-sm font-medium uppercase tracking-[0.16em] text-accent">
-          {greeting}
-        </p>
-        <h1 className="font-display text-balance text-3xl font-extrabold leading-[1.08] tracking-tight text-fg sm:text-4xl">
-          What&apos;s cooking tonight
-          <span className="text-accent">?</span>
+      <section className="animate-rise space-y-1.5">
+        <p className="text-sm font-medium text-fg-muted">{greeting}</p>
+        <h1 className="font-display text-[1.7rem] font-extrabold leading-[1.1] tracking-tight text-fg sm:text-4xl">
+          What&apos;s cooking tonight?
         </h1>
-        <p className="max-w-md text-base leading-relaxed text-fg-muted">
-          Tell us what&apos;s in your kitchen — we&apos;ll surface meals that
-          fit your ingredients, taste, and mood. Your pantry and prefs stay on
-          this device; nothing syncs to a cloud account.
+        <p className="max-w-md text-sm leading-relaxed text-fg-subtle">
+          Type what you have. Pantry and prefs stay on this device — nothing
+          syncs.
         </p>
       </section>
 
       {/* 2–4. Search + Camera + Surprise */}
-      <section className="animate-rise-delay space-y-3">
-        <form onSubmit={handleSearch} className="space-y-3">
+      <section className="animate-rise-delay -mt-2 space-y-3">
+        <form onSubmit={handleSearch} className="space-y-2.5">
           <label htmlFor="ingredient-search" className="sr-only">
             Search by ingredient
           </label>
@@ -274,33 +270,36 @@ export function HomeScreen() {
               placeholder="Garlic, eggs, leftover rice…"
               autoComplete="off"
               className={cn(
-                "h-14 w-full rounded-2xl border border-border bg-surface pl-12 pr-4",
+                "h-14 w-full rounded-2xl border border-border bg-surface pl-12 pr-16",
                 "text-base text-fg placeholder:text-fg-subtle",
-                "shadow-card transition-[border-color,box-shadow] duration-200",
-                "focus:border-accent/50 focus:shadow-glow-sm focus:outline-none",
+                "shadow-card transition-[border-color] duration-200",
+                "focus:border-accent/50 focus:outline-none",
               )}
             />
+            <button
+              type="submit"
+              className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-accent text-ink transition-colors hover:bg-accent-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+            >
+              <span className="sr-only">Find meals</span>
+              <ArrowIcon />
+            </button>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <Button type="submit" size="lg" className="col-span-2 sm:col-span-1">
-              Find meals
-            </Button>
+          <div className="grid grid-cols-2 gap-2">
             <Button
               type="button"
-              size="lg"
               variant="secondary"
               onClick={() => setScanOpen(true)}
               aria-haspopup="dialog"
+              className="text-fg-muted"
             >
               <CameraIcon />
               Scan
             </Button>
             <Button
               type="button"
-              size="lg"
               variant="secondary"
               onClick={handleSurprise}
-              className="col-span-2 sm:col-span-1"
+              className="text-fg-muted"
             >
               Surprise Me
             </Button>
@@ -308,7 +307,7 @@ export function HomeScreen() {
         </form>
 
         {surprise ? (
-          <Card glow className="animate-rise space-y-3 overflow-hidden p-0">
+          <Card className="animate-rise space-y-3 overflow-hidden p-0">
             <div className="relative aspect-[16/9] w-full">
               <Image
                 src={surprise.image}
@@ -318,10 +317,7 @@ export function HomeScreen() {
                 className="object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/40 to-transparent" />
-              <Badge
-                tone="accent"
-                className="absolute left-3 top-3 shadow-glow-sm"
-              >
+              <Badge tone="neutral" className="absolute left-3 top-3">
                 Surprise pick
               </Badge>
             </div>
@@ -391,32 +387,25 @@ export function HomeScreen() {
       </section>
 
       {/* 5. My Kitchen shortcut */}
-      <section className="space-y-3" id="kitchen">
-        <div className="flex items-end justify-between gap-3">
-          <h2 className="font-display text-xl font-bold tracking-tight">
-            My Kitchen
-          </h2>
-          <Link
-            href="/kitchen"
-            className="text-sm font-medium text-accent hover:text-accent-bright"
-          >
-            Open pantry
-          </Link>
-        </div>
-        <Link href="/kitchen" className="block">
-          <Card className="flex items-center gap-4 transition-colors hover:border-accent/30">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+      <section id="kitchen">
+        <Link href="/kitchen" className="block" aria-label="Open My Kitchen pantry">
+          <Card className="flex items-center gap-3 px-4 py-3 transition-colors hover:border-accent/30">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-raised text-fg-muted">
               <PantryIcon />
             </div>
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="font-display text-base font-bold tracking-tight">
-                {pantryReady
-                  ? pantry.length === 0
-                    ? "Pantry empty"
-                    : `${pantry.length} staple${pantry.length === 1 ? "" : "s"} stocked`
-                  : "My Kitchen"}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold tracking-tight">
+                My Kitchen
+                <span className="font-normal text-fg-subtle">
+                  {" · "}
+                  {pantryReady
+                    ? pantry.length === 0
+                      ? "Pantry empty"
+                      : `${pantry.length} staple${pantry.length === 1 ? "" : "s"} stocked`
+                    : "Loading…"}
+                </span>
               </p>
-              <p className="truncate text-sm text-fg-muted">
+              <p className="truncate text-xs text-fg-subtle">
                 {pantryReady
                   ? pantry.length === 0
                     ? "Add ingredients so Home can match meals"
@@ -424,8 +413,8 @@ export function HomeScreen() {
                   : "Loading pantry…"}
               </p>
             </div>
-            <span className="text-fg-subtle" aria-hidden>
-              →
+            <span className="text-sm font-medium text-accent" aria-hidden>
+              Open →
             </span>
           </Card>
         </Link>
@@ -433,22 +422,19 @@ export function HomeScreen() {
 
       {/* 6. Daily Discovery */}
       <section className="space-y-3" id="discovery">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <h2 className="font-display text-xl font-bold tracking-tight">
-              Daily Discovery
-            </h2>
-            <p className="mt-1 text-sm text-fg-muted">{discoverySubtitle}</p>
-          </div>
-          <Badge tone="accent">Discovery</Badge>
+        <div>
+          <h2 className="font-display text-xl font-bold tracking-tight">
+            Daily Discovery
+          </h2>
+          <p className="mt-0.5 text-sm text-fg-subtle">{discoverySubtitle}</p>
         </div>
-        <Card glow className="animate-pulse-glow overflow-hidden p-0">
+        <Card className="overflow-hidden p-0">
           <button
             type="button"
             onClick={() => openRecipe(dailyDiscovery.id)}
             className="relative block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-inset"
           >
-            <div className="relative aspect-[5/4] w-full sm:aspect-[16/10]">
+            <div className="relative aspect-[4/3] w-full sm:aspect-[16/10]">
               <Image
                 src={
                   dailyDiscovery.id === "harissa-roast-chicken"
@@ -462,14 +448,14 @@ export function HomeScreen() {
                 className="object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/50 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 space-y-2 p-4 sm:p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-                  {discoveryPantry && !discoveryPantry.emptyPantry
-                    ? `${discoveryPantry.percent ?? 0}% pantry match`
-                    : homeRecs.discovery.score.reasonLabel
+              <div className="absolute inset-x-0 bottom-0 space-y-1.5 p-4 sm:p-5">
+                {discoveryPantry ? null : (
+                  <p className="text-xs font-medium text-fg-muted">
+                    {homeRecs.discovery.score.reasonLabel
                       ? "For you"
                       : "Chef's pick"}
-                </p>
+                  </p>
+                )}
                 <h3 className="font-display text-2xl font-extrabold leading-tight tracking-tight">
                   {dailyDiscovery.title}
                 </h3>
@@ -478,13 +464,14 @@ export function HomeScreen() {
                   {dailyDiscovery.tags.join(" · ")}
                 </p>
                 {discoveryPantry ? (
-                  <p className="text-xs text-fg-subtle">
+                  <p className="text-xs font-medium text-fg-muted">
                     {discoveryPantry.matchLabel}
                     {homeRecs.discovery.score.reasonLabel
                       ? ` · ${homeRecs.discovery.score.reasonLabel}`
                       : ""}
                   </p>
                 ) : null}
+                <CookNowCue className="mt-1.5" />
               </div>
             </div>
           </button>
@@ -498,7 +485,7 @@ export function HomeScreen() {
             <h2 className="font-display text-xl font-bold tracking-tight">
               Recommended for you
             </h2>
-            <p className="mt-1 text-sm text-fg-muted">{recSubtitle}</p>
+            <p className="mt-0.5 text-sm text-fg-subtle">{recSubtitle}</p>
           </div>
         </div>
         {pantryReady && !hasPantryRecommendations && closestRows.length > 0 ? (
@@ -570,7 +557,7 @@ export function HomeScreen() {
           <h2 className="font-display text-xl font-bold tracking-tight">
             Meal pairings
           </h2>
-          <p className="mt-1 text-sm text-fg-muted">
+          <p className="mt-0.5 text-sm text-fg-subtle">
             Finish the plate with a side or sip
           </p>
         </div>
@@ -620,7 +607,7 @@ export function HomeScreen() {
             <h2 className="font-display text-xl font-bold tracking-tight">
               Cook Something New
             </h2>
-            <p className="mt-1 text-sm text-fg-muted">
+            <p className="mt-0.5 text-sm text-fg-subtle">
               {pantryReady
                 ? "Discovery ideas — separate from pantry recommendations"
                 : "Stretch beyond the usual weeknight loop"}
@@ -653,7 +640,7 @@ export function HomeScreen() {
           onClick={closeScan}
         >
           <Card
-            className="w-full max-w-md animate-rise space-y-4 shadow-glow-sm"
+            className="w-full max-w-md animate-rise space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="space-y-2">
@@ -715,6 +702,20 @@ function SearchIcon() {
         stroke="currentColor"
         strokeWidth="1.75"
         strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M5 12h13m-5-5 5 5-5 5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   );

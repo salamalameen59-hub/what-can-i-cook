@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { MockRecipe } from "@/data/mock-recipes";
+import { cn } from "@/lib/cn";
 import {
   pantryAvailabilitySummary,
   type RecipePantryMatch,
@@ -14,6 +15,34 @@ function formatStillNeed(names: string[]): string {
   const shown = names.slice(0, MAX_STILL_NEED_NAMES).join(", ");
   const extra = names.length - MAX_STILL_NEED_NAMES;
   return extra > 0 ? `${shown} +${extra} more` : shown;
+}
+
+/**
+ * Visual cue only — rendered inside the card's single tap target, so it
+ * opens the same destination as the rest of the card.
+ */
+export function CookNowCue({
+  label = "Cook now",
+  size = "md",
+  className,
+}: {
+  label?: string;
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full bg-accent font-semibold tracking-tight text-ink",
+        size === "sm" ? "h-7 px-2.5 text-xs" : "h-9 px-3.5 text-sm",
+        className,
+      )}
+    >
+      {label}
+      <span>→</span>
+    </span>
+  );
 }
 
 type RecipeCardProps = {
@@ -47,6 +76,10 @@ export function RecipeCard({
     : pantryMatch
       ? pantryMatch.matchLabel
       : recipe.matchLabel;
+  // Match % lives in the pantry label below, so meta stays time + difficulty.
+  const meta = unavailable
+    ? []
+    : [`${recipe.timeMinutes} min`, recipe.difficulty].filter(Boolean);
 
   return (
     <Card
@@ -54,14 +87,14 @@ export function RecipeCard({
       glow={glow}
       className={
         compact
-          ? "overflow-hidden p-0"
+          ? "h-full overflow-hidden p-0"
           : "overflow-hidden p-0 transition-transform active:scale-[0.99]"
       }
     >
       <button
         type="button"
         onClick={onSelect}
-        className="flex w-full flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-inset"
+        className="flex h-full w-full flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-inset"
       >
         <div
           className={
@@ -77,26 +110,33 @@ export function RecipeCard({
             sizes="(max-width: 512px) 100vw, 480px"
             className="object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-bg/80 via-transparent to-transparent" />
-          <div className="absolute bottom-2 left-2 flex flex-wrap gap-1.5">
+          <div className="absolute inset-0 bg-gradient-to-t from-bg/70 via-transparent to-transparent" />
+          <div className="absolute bottom-2.5 left-2.5">
             {unavailable ? (
               <Badge tone="neutral">Not available yet</Badge>
             ) : (
-              <Badge tone="accent">{recipe.timeMinutes} min</Badge>
+              <CookNowCue size={compact ? "sm" : "md"} />
             )}
-            {recipe.difficulty && !unavailable ? (
-              <Badge tone="neutral">{recipe.difficulty}</Badge>
-            ) : null}
-            {summary && summary.percentText !== "—" ? (
-              <Badge tone="muted">{summary.percentText} match</Badge>
-            ) : null}
           </div>
         </div>
-        <div className="space-y-1.5 p-3.5">
-          <h3 className="font-display text-base font-bold leading-snug tracking-tight sm:text-lg">
+        <div className={compact ? "space-y-1 p-3" : "space-y-1 p-3.5"}>
+          <h3
+            className={
+              compact
+                ? "font-display text-sm font-bold leading-snug tracking-tight sm:text-base"
+                : "font-display text-base font-bold leading-snug tracking-tight sm:text-lg"
+            }
+          >
             {recipe.title}
           </h3>
-          <p className="text-sm text-fg-muted">{primaryLabel}</p>
+          {meta.length > 0 ? (
+            <p className="text-xs tabular-nums text-fg-subtle">
+              {meta.join(" · ")}
+            </p>
+          ) : null}
+          <p className={compact ? "text-xs text-fg-muted" : "text-sm text-fg-muted"}>
+            {primaryLabel}
+          </p>
           {summary ? (
             <p className="text-xs text-fg-subtle">
               {summary.availableText} · {summary.missingText}
@@ -110,14 +150,10 @@ export function RecipeCard({
           {preferenceLabel ? (
             <p className="text-xs text-fg-subtle">{preferenceLabel}</p>
           ) : null}
-          {!compact ? (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {recipe.tags.map((tag) => (
-                <Badge key={tag} tone="muted">
-                  {tag}
-                </Badge>
-              ))}
-            </div>
+          {!compact && recipe.tags.length > 0 ? (
+            <p className="pt-0.5 text-xs text-fg-subtle">
+              {recipe.tags.join(" · ")}
+            </p>
           ) : null}
         </div>
       </button>

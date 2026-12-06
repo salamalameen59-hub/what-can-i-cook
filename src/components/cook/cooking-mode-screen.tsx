@@ -388,96 +388,59 @@ function CookingModeBody({ recipe }: { recipe: RecipeDetail }) {
   const guidance = experienceGuidanceLine(prefs.experienceLevel);
 
   return (
-    <div className="relative flex flex-col gap-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
-      {/* Compact brand + exit */}
-      <div className="animate-rise flex items-center justify-between gap-3">
-        <p className="font-display text-sm font-bold tracking-tight text-fg-muted">
-          What Can I Cook<span className="text-accent">?</span>
-          <span className="ml-2 text-[10px] font-medium uppercase tracking-[0.16em] text-fg-subtle">
-            Cooking Mode
-          </span>
-        </p>
-        <button
-          type="button"
-          onClick={() => handleExit(`/recipe/${recipe.id}`)}
-          className="inline-flex h-11 min-w-[2.75rem] items-center justify-center rounded-full border border-border bg-surface-raised px-3 text-sm font-medium text-fg-muted transition-colors hover:border-accent/40 hover:text-fg"
-        >
-          Exit
-        </button>
-      </div>
-
-      {guidance || wakeHint ? (
-        <div className="space-y-1.5">
-          {guidance ? (
-            <p className="text-xs leading-relaxed text-fg-subtle">{guidance}</p>
-          ) : null}
-          {wakeHint ? (
-            <p className="text-xs leading-relaxed text-fg-subtle">{wakeHint}</p>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* 1. Recipe name + small food image */}
-      <div className="animate-rise-delay flex items-center gap-3">
-        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-border bg-surface">
-          <Image
-            src={recipe.image}
-            alt={recipe.imageAlt}
-            fill
-            sizes="56px"
-            className="object-cover"
-            priority
-          />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-balance text-xl font-extrabold leading-tight tracking-tight sm:text-2xl">
-            {recipe.title}
-          </h1>
-          <p className="mt-0.5 text-xs text-fg-subtle">
+    <div className="relative flex flex-col gap-5 pt-[env(safe-area-inset-top)]">
+      {/* Top bar: exit + step count + thin progress */}
+      <div className="animate-rise space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => handleExit(`/recipe/${recipe.id}`)}
+            className="inline-flex h-11 min-w-[2.75rem] items-center justify-center rounded-full border border-border bg-surface-raised px-3 text-sm font-medium text-fg-muted transition-colors hover:border-accent/40 hover:text-fg"
+          >
+            Exit
+          </button>
+          <p className="font-display text-base font-bold tabular-nums tracking-tight">
             Step {stepIndex + 1} of {total}
-            {paused ? " · Paused" : ""}
+            {paused ? (
+              <span className="font-body text-sm font-medium text-fg-subtle">
+                {" "}
+                · Paused
+              </span>
+            ) : null}
           </p>
+          <button
+            type="button"
+            onClick={() => setIngredientsOpen(true)}
+            className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-surface-raised px-3 text-sm font-medium text-fg-muted transition-colors hover:border-accent/40 hover:text-fg"
+          >
+            Ingredients
+          </button>
         </div>
-      </div>
-
-      {/* 2. Progress bar */}
-      <div className="space-y-2" aria-label="Cooking progress">
-        <div className="h-2 overflow-hidden rounded-full bg-surface-raised">
+        <div
+          className="h-1.5 overflow-hidden rounded-full bg-surface-raised"
+          aria-label="Cooking progress"
+        >
           <div
             className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
             style={{ width: `${progress}%` }}
           />
         </div>
-        {/* Compact step checklist dots */}
-        <div className="flex flex-wrap gap-1.5">
-          {steps.map((_, i) => {
-            const done = session.completedSteps.includes(i);
-            const active = i === stepIndex;
-            return (
-              <button
-                key={i}
-                type="button"
-                onClick={() => {
-                  const { timer: _clear, ...rest } = session;
-                  void _clear;
-                  persist({ ...rest, stepIndex: i, paused: false });
-                }}
-                className={cn(
-                  "h-8 min-w-8 rounded-full px-2 text-[11px] font-bold tabular-nums transition-colors",
-                  active
-                    ? "bg-accent text-ink"
-                    : done
-                      ? "bg-accent/25 text-accent"
-                      : "bg-surface-raised text-fg-subtle",
-                )}
-                aria-label={`Go to step ${i + 1}`}
-                aria-current={active ? "step" : undefined}
-              >
-                {i + 1}
-              </button>
-            );
-          })}
-        </div>
+      </div>
+
+      {/* Step photo — recipes carry one hero image, reused per step */}
+      <div className="animate-rise-delay relative -mx-4 aspect-[3/2] max-h-[32svh] overflow-hidden bg-surface sm:mx-0 sm:rounded-card sm:border sm:border-border">
+        <Image
+          src={recipe.image}
+          alt={recipe.imageAlt}
+          fill
+          sizes="(max-width: 512px) 100vw, 512px"
+          className={cn("object-cover", paused && "opacity-60")}
+          priority
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-bg/80 via-transparent to-transparent" />
+        <h1 className="font-display absolute inset-x-4 bottom-3 text-balance text-sm font-bold leading-tight tracking-tight text-fg/90">
+          {recipe.title}
+        </h1>
       </div>
 
       {/* Pause banner */}
@@ -493,24 +456,51 @@ function CookingModeBody({ recipe }: { recipe: RecipeDetail }) {
         </Card>
       ) : null}
 
-      {/* 3–4. ONE large instruction */}
+      {/* ONE large instruction */}
       <section
-        className={cn(
-          "animate-rise space-y-4 rounded-card border border-border bg-surface p-5 shadow-card sm:p-6",
-          paused && "opacity-60",
-        )}
+        className={cn("animate-rise space-y-4", paused && "opacity-60")}
         aria-live="polite"
       >
-        <div className="flex items-center justify-between gap-2">
-          <Badge tone="accent">Step {stepIndex + 1}</Badge>
+        <p className="font-display text-[1.5rem] font-bold leading-[1.25] tracking-tight text-fg sm:text-[1.85rem]">
+          <InstructionText text={current.instruction} />
+        </p>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {steps.map((_, i) => {
+            const done = session.completedSteps.includes(i);
+            const active = i === stepIndex;
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => {
+                  const { timer: _clear, ...rest } = session;
+                  void _clear;
+                  persist({ ...rest, stepIndex: i, paused: false });
+                }}
+                className={cn(
+                  "h-8 min-w-8 rounded-full px-2 text-[11px] font-bold tabular-nums transition-colors",
+                  active
+                    ? "bg-fg text-ink"
+                    : done
+                      ? "bg-surface-raised text-fg-muted line-through"
+                      : "bg-surface text-fg-subtle",
+                )}
+                aria-label={`Go to step ${i + 1}`}
+                aria-current={active ? "step" : undefined}
+              >
+                {i + 1}
+              </button>
+            );
+          })}
           <button
             type="button"
             onClick={() => toggleStepDone(stepIndex)}
             className={cn(
-              "inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",
+              "ml-auto inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",
               session.completedSteps.includes(stepIndex)
-                ? "border-accent/40 bg-accent/15 text-accent"
-                : "border-border bg-surface-raised text-fg-muted hover:text-fg",
+                ? "border-border bg-surface-raised text-fg"
+                : "border-border bg-transparent text-fg-muted hover:text-fg",
             )}
           >
             {session.completedSteps.includes(stepIndex)
@@ -518,14 +508,11 @@ function CookingModeBody({ recipe }: { recipe: RecipeDetail }) {
               : "Mark done"}
           </button>
         </div>
-        <p className="font-display text-[1.65rem] font-bold leading-snug tracking-tight text-fg sm:text-[1.85rem]">
-          {current.instruction}
-        </p>
 
-        {/* 7. Optional tip — gated by Profile showCookingTips; tone by experience */}
+        {/* Optional tip — gated by Profile showCookingTips; tone by experience */}
         {tipText ? (
-          <div className="rounded-2xl border border-border/80 bg-bg/60 p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
+          <div className="rounded-2xl border border-border/80 bg-surface p-3.5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-subtle">
               Tip
               {prefs.experienceLevel === "Beginner"
                 ? " · beginner"
@@ -539,7 +526,7 @@ function CookingModeBody({ recipe }: { recipe: RecipeDetail }) {
           </div>
         ) : null}
 
-        {/* 8. Circular countdown timer — persisted on the cook session */}
+        {/* Countdown timer — persisted on the cook session */}
         {current.timerSeconds ? (
           <StepTimer
             key={`${recipe.id}-${stepIndex}-${current.timerSeconds}`}
@@ -558,51 +545,51 @@ function CookingModeBody({ recipe }: { recipe: RecipeDetail }) {
         ) : null}
       </section>
 
-      {/* 5–6. Prev / Next + Pause */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {guidance || wakeHint ? (
+        <div className="space-y-1.5">
+          {guidance ? (
+            <p className="text-xs leading-relaxed text-fg-subtle">{guidance}</p>
+          ) : null}
+          {wakeHint ? (
+            <p className="text-xs leading-relaxed text-fg-subtle">{wakeHint}</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <a
+        href={`/recipe/${recipe.id}`}
+        onClick={(e) => handleExitClick(e, `/recipe/${recipe.id}`)}
+        className="self-center text-sm font-medium text-fg-muted underline-offset-4 transition-colors hover:text-fg hover:underline"
+      >
+        View full recipe
+      </a>
+
+      {/* Sticky actions: Next dominates, Previous / Pause secondary */}
+      <div className="sticky bottom-0 z-10 -mx-4 space-y-2 bg-gradient-to-t from-bg via-bg to-bg/0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
         <Button
-          variant="secondary"
           size="lg"
-          className="h-14 text-base"
-          onClick={goPrev}
-          disabled={stepIndex <= 0}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="ghost"
-          size="lg"
-          className="h-14 border border-border text-base sm:order-none"
-          onClick={togglePause}
-        >
-          {paused ? "Resume session" : "Pause session"}
-        </Button>
-        <Button
-          size="lg"
-          className="col-span-2 h-14 text-base sm:col-span-1"
+          className="h-16 w-full text-lg"
           onClick={goNext}
         >
-          {stepIndex >= total - 1 ? "Finish" : "Next"}
+          {stepIndex >= total - 1 ? "Finish" : "Next step →"}
         </Button>
-      </div>
-
-      {/* 9–10. Ingredients overlay trigger + full recipe */}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          size="lg"
-          className="h-12 flex-1"
-          onClick={() => setIngredientsOpen(true)}
-        >
-          Ingredients
-        </Button>
-        <a
-          href={`/recipe/${recipe.id}`}
-          onClick={(e) => handleExitClick(e, `/recipe/${recipe.id}`)}
-          className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-border bg-surface-raised px-5 text-base font-semibold text-fg transition-colors hover:border-accent/40 hover:text-accent"
-        >
-          View full recipe
-        </a>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant="ghost"
+            className="h-11 border border-border"
+            onClick={goPrev}
+            disabled={stepIndex <= 0}
+          >
+            ← Previous
+          </Button>
+          <Button
+            variant="ghost"
+            className="h-11 border border-border"
+            onClick={togglePause}
+          >
+            {paused ? "Resume session" : "Pause session"}
+          </Button>
+        </div>
       </div>
 
       {ingredientsOpen ? (
@@ -614,6 +601,27 @@ function CookingModeBody({ recipe }: { recipe: RecipeDetail }) {
         />
       ) : null}
     </div>
+  );
+}
+
+const DURATION_PATTERN =
+  /(\d+(?:\s*(?:–|-|to)\s*\d+)?\s*(?:minutes?|mins?|seconds?|secs?|hours?|hrs?)\b)/gi;
+
+/** Display-only: lime-highlights duration phrases inside the instruction. */
+function InstructionText({ text }: { text: string }) {
+  const parts = text.split(DURATION_PATTERN);
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="text-accent">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
   );
 }
 
@@ -708,8 +716,8 @@ function StepTimer({
   }, [sessionPaused]);
 
   const ratio = totalSeconds > 0 ? remaining / totalSeconds : 0;
-  const size = 148;
-  const stroke = 8;
+  const size = 124;
+  const stroke = 7;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference * (1 - ratio);
@@ -755,9 +763,9 @@ function StepTimer({
   }
 
   return (
-    <div className="flex flex-col items-center gap-3 pt-1">
+    <div className="flex items-center gap-4 rounded-card border border-border bg-surface p-4">
       <div
-        className="relative"
+        className="relative shrink-0"
         style={{ width: size, height: size }}
         role="timer"
         aria-label={`${formatTimer(remaining)} remaining`}
@@ -785,7 +793,7 @@ function StepTimer({
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-display text-3xl font-extrabold tabular-nums tracking-tight">
+          <span className="font-display text-[1.75rem] font-extrabold tabular-nums tracking-tight text-accent">
             {formatTimer(remaining)}
           </span>
           <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-fg-subtle">
@@ -799,20 +807,20 @@ function StepTimer({
           </span>
         </div>
       </div>
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
         <Button
-          variant="primary"
+          variant="secondary"
           size="md"
-          className="h-12 min-w-[6.5rem]"
+          className="h-11 w-full"
           disabled={sessionPaused || remaining === 0 || running}
           onClick={handleStart}
         >
           Start
         </Button>
         <Button
-          variant="secondary"
+          variant="ghost"
           size="md"
-          className="h-12 min-w-[6.5rem]"
+          className="h-11 w-full border border-border"
           disabled={sessionPaused || !running}
           onClick={handlePause}
         >
@@ -821,7 +829,7 @@ function StepTimer({
         <Button
           variant="ghost"
           size="md"
-          className="h-12 min-w-[6.5rem] border border-border"
+          className="h-11 w-full"
           disabled={sessionPaused}
           onClick={handleReset}
         >
