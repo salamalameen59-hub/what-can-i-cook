@@ -11,9 +11,19 @@
  *   2. Otherwise an allowed pantry basic (default: `isPantryStapleIngredient`)
  *      → `assumed_pantry_basics`.
  *   3. Otherwise → `extra_ingredients_needed`. Items the claim said the user
- *      had, or wrongly called a basic, become `major`. A claimed
- *      `optional_garnish` that is a key ingredient (named in the title, or a
- *      main protein / legume) becomes `major`.
+ *      had, or wrongly called a basic, become `major`. Only the exact schema
+ *      value `optional_garnish` stays optional; any other importance (missing,
+ *      `"minor"`, `"optional"`, `""`, `null`, …) becomes `major`. A claimed
+ *      `optional_garnish` that is a key ingredient becomes `major`.
+ *   4. Every key ingredient named in the title that the user did not submit,
+ *      is not an allowed basic, and is not already accounted for by a matched
+ *      or major entry is added as a `major` extra (`title_key_not_listed`).
+ *
+ * Key ingredient (`isSuggestionKeyIngredient`): named in the title, a main
+ * protein / legume (incl. black-eyed peas), a starch / grain / tuber, a sauce
+ * base (coconut milk, tomato paste, egusi, …), or the base implied by the
+ * dish (tomato in a stew, sauce, jollof, …). Starch and base apply even when
+ * absent from the title. Staples are never key.
  *
  * Tiers (the claim's own tier is ignored):
  *   - Exact Match: no `major` extras and ≥1 matched user ingredient.
@@ -25,7 +35,10 @@
  *     none of the user's ingredients.
  */
 
-import { ingredientNamesMatch } from "@/lib/ingredient-matching";
+import {
+  ingredientNamesMatch,
+  normalizeIngredientName,
+} from "@/lib/ingredient-matching";
 import {
   STRONG_CORE_COVERAGE_PERCENT,
   isKeyIngredientForRecipe,
@@ -50,11 +63,70 @@ export type ClassifySuggestionOptions = {
   allowedPantryBasics?: string[];
 };
 
+const canonicalSet = (names: string[]) =>
+  new Set(names.map((n) => normalizeIngredientName(n)));
+
+/**
+ * Starches, grains and tubers, compared as canonical tokens. Classifier-local
+ * so Home / Kitchen pantry assessment is unchanged. Plantain is deliberately
+ * excluded.
+ */
+const KEY_STARCH_TOKENS = canonicalSet([
+  "rice",
+  "bread",
+  "yam",
+  "pasta",
+  "spaghetti",
+  "macaroni",
+  "noodle",
+  "potato",
+  "gari",
+  "eba",
+  "fufu",
+  "amala",
+  "semolina",
+  "semovita",
+  "cassava",
+  "couscous",
+  "quinoa",
+  "bulgur",
+  "tortilla",
+  "oat",
+]);
+
+/** Multi-word key names not caught by single-token rules. */
+const KEY_PHRASES = canonicalSet([
+  "black eyed pea",
+  "coconut milk",
+  "coconut cream",
+  "tomato paste",
+  "tomato puree",
+  "groundnut paste",
+  "peanut butter",
+  "curry paste",
+]);
+
+/** Single-word sauce bases. */
+const KEY_BASE_TOKENS = canonicalSet(["passata", "egusi", "ogbono", "pesto"]);
+
+/** Dish words whose base is implied even when the title doesn't name it. */
+const DISH_BASES: Record<string, string> = {
+  stew: "tomato",
+  sauce: "tomato",
+  jollof: "tomato",
+  shakshuka: "tomato",
+  soup: "tomato",
+  ragu: "tomato",
+  marinara: "tomato",
+};
+
 type PendingClaim = {
   name: string;
   from: SuggestionBucket;
-  importance?: ExtraIngredientImportance;
+  importance?: unknown;
 };
+
+type RecipeRef = { id: string; title: string };
 
 function isAllowedBasic(
   name: string,
@@ -62,6 +134,114 @@ function isAllowedBasic(
 ): boolean {
   if (allowed) return allowed.some((b) => ingredientNamesMatch(name, b));
   return isPantryStapleIngredient(name);
+}
+
+function phrases(tokens: string[]): string[] {
+  const out: string[] = [];
+  for (let n = 2; n <= 3; n++) {
+    for (let i = 0; i + n <= tokens.length; i++) {
+      out.push(tokens.slice(i, i + n).join(" "));
+    }
+  }
+  return out;
+}
+
+/** Key regardless of title: protein / legume, starch, or sauce base. */
+function isIntrinsicKey(canonical: string): boolean {
+  if (!canonical || isPantryStapleIngredient(canonical)) return false;
+  if (isKeyIngredientForRecipe(canonical, { id: "", title: "" })) return true;
+  const tokens = canonical.split(" ").filter(Boolean);
+  if (tokens.some((t) => KEY_STARCH_TOKENS.has(t) || KEY_BASE_TOKENS.has(t))) {
+    return true;
+  }
+  return KEY_PHRASES.has(canonical) || phrases(tokens).some((p) => KEY_PHRASES.has(p));
+}
+
+function titleWords(title: string): string[] {
+  return title.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+}
+
+/** A leading "optional" in the name never makes a key ingredient non-key. */
+function stripOptionalPrefix(name: string): string {
+  return name.replace(/^\s*optional\b[\s:,-]*/i, "");
+}
+
+export function isSuggestionKeyIngredient(
+  name: string,
+  recipe: RecipeRef,
+): boolean {
+  const bare = stripOptionalPrefix(name);
+  if (!bare.trim() || isPantryStapleIngredient(bare)) return false;
+  if (isKeyIngredientForRecipe(bare, recipe)) return true;
+  const canonical = normalizeIngredientName(bare);
+  if (isIntrinsicKey(canonical)) return true;
+
+  const tokens = canonical.split(" ").filter(Boolean);
+  const head = tokens[tokens.length - 1];
+  const dishBases = titleWords(recipe.title)
+    .map((w) => DISH_BASES[normalizeIngredientName(w)])
+    .filter(Boolean);
+  return dishBases.some((b) => b === canonical || b === head);
+}
+
+/**
+ * Key ingredients named in the title, as `{ display, canonical }`. Single
+ * words use the intrinsic key rule; 2–3 word runs only match `KEY_PHRASES`.
+ */
+function titleKeyIngredients(
+  title: string,
+): Array<{ display: string; canonical: string }> {
+  const words = titleWords(title);
+  const out: Array<{ display: string; canonical: string }> = [];
+  const seen = new Set<string>();
+  const add = (display: string, canonical: string) => {
+    if (seen.has(canonical)) return;
+    seen.add(canonical);
+    out.push({ display, canonical });
+  };
+  for (const w of words) {
+    const canonical = normalizeIngredientName(w);
+    if (isIntrinsicKey(canonical)) add(w, canonical);
+  }
+  for (let n = 2; n <= 3; n++) {
+    for (let i = 0; i + n <= words.length; i++) {
+      const display = words.slice(i, i + n).join(" ");
+      const canonical = normalizeIngredientName(display);
+      if (KEY_PHRASES.has(canonical)) add(display, canonical);
+    }
+  }
+  return out;
+}
+
+/** Mirrors the prepared-form tokens in ingredient matching ("rice flour" ≠ rice). */
+const PREPARED_FORM_TOKENS = new Set([
+  "paste",
+  "batter",
+  "sauce",
+  "flour",
+  "powder",
+  "extract",
+  "puree",
+  "juice",
+  "syrup",
+  "oil",
+]);
+
+/**
+ * `entry` names the title ingredient, possibly qualified ("kidney beans"
+ * covers bean), but never as a different prepared form.
+ */
+function entryCovers(entry: string, canonical: string): boolean {
+  if (ingredientNamesMatch(entry, canonical)) return true;
+  const entryTokens = normalizeIngredientName(entry).split(" ").filter(Boolean);
+  const wanted = canonical.split(" ").filter(Boolean);
+  const extraForm = entryTokens.some(
+    (t) => PREPARED_FORM_TOKENS.has(t) && !wanted.includes(t),
+  );
+  if (extraForm) return false;
+  if (wanted.length === 1) return entryTokens.includes(wanted[0]!);
+  return phrases(entryTokens).includes(canonical) ||
+    normalizeIngredientName(entry) === canonical;
 }
 
 export function classifyRecipeSuggestion(
@@ -72,7 +252,7 @@ export function classifyRecipeSuggestion(
   const userIngredients = submittedIngredients
     .map((s) => s.trim())
     .filter(Boolean);
-  const recipeRef = { id: "", title: claim.title };
+  const recipeRef: RecipeRef = { id: "", title: claim.title };
 
   const pending: PendingClaim[] = [
     ...claim.matched_user_ingredients.map((name) => ({
@@ -84,9 +264,9 @@ export function classifyRecipeSuggestion(
       from: "assumed_pantry_basics" as const,
     })),
     ...claim.extra_ingredients_needed.map((e) => ({
-      name: e.name,
+      name: e?.name,
       from: "extra_ingredients_needed" as const,
-      importance: e.importance,
+      importance: e?.importance as unknown,
     })),
   ];
 
@@ -97,9 +277,14 @@ export function classifyRecipeSuggestion(
   const placed: string[] = [];
 
   for (const item of pending) {
-    const name = item.name.trim();
+    const name = typeof item.name === "string" ? item.name.trim() : "";
     if (!name) {
-      corrections.push({ name: item.name, from: item.from, to: null, reason: "empty" });
+      corrections.push({
+        name: typeof item.name === "string" ? item.name : "",
+        from: item.from,
+        to: null,
+        reason: "empty",
+      });
       continue;
     }
     if (placed.some((p) => ingredientNamesMatch(p, name))) {
@@ -135,10 +320,13 @@ export function classifyRecipeSuggestion(
     }
 
     if (item.from === "extra_ingredients_needed") {
-      const claimed = item.importance ?? "major";
+      const validImportance =
+        item.importance === "major" || item.importance === "optional_garnish";
+      const claimed: ExtraIngredientImportance =
+        item.importance === "optional_garnish" ? "optional_garnish" : "major";
       if (
         claimed === "optional_garnish" &&
-        isKeyIngredientForRecipe(name, recipeRef)
+        isSuggestionKeyIngredient(name, recipeRef)
       ) {
         extras.push({ name, importance: "major" });
         corrections.push({
@@ -149,6 +337,14 @@ export function classifyRecipeSuggestion(
         });
       } else {
         extras.push({ name, importance: claimed });
+        if (!validImportance) {
+          corrections.push({
+            name,
+            from: item.from,
+            to: "extra_ingredients_needed",
+            reason: "invalid_importance",
+          });
+        }
       }
       continue;
     }
@@ -162,6 +358,24 @@ export function classifyRecipeSuggestion(
         item.from === "matched_user_ingredients"
           ? "not_in_user_ingredients"
           : "not_an_allowed_basic",
+    });
+  }
+
+  const accounted = [
+    ...matched,
+    ...extras.filter((e) => e.importance === "major").map((e) => e.name),
+  ];
+  for (const { display, canonical } of titleKeyIngredients(claim.title)) {
+    if (userIngredients.some((u) => ingredientNamesMatch(canonical, u))) continue;
+    if (isAllowedBasic(canonical, options.allowedPantryBasics)) continue;
+    if (accounted.some((a) => entryCovers(a, canonical))) continue;
+    extras.push({ name: display, importance: "major" });
+    accounted.push(display);
+    corrections.push({
+      name: display,
+      from: "title",
+      to: "extra_ingredients_needed",
+      reason: "title_key_not_listed",
     });
   }
 
@@ -182,7 +396,7 @@ export function classifyRecipeSuggestion(
 function deriveMatchTier(
   matched: string[],
   extras: ExtraIngredient[],
-  recipeRef: { id: string; title: string },
+  recipeRef: RecipeRef,
 ): RecipeSuggestionMatchTier {
   const major = extras.filter((e) => e.importance === "major");
   if (matched.length === 0) return "needs_extra_items";
@@ -193,7 +407,7 @@ function deriveMatchTier(
   );
   if (
     major.length === 1 &&
-    !isKeyIngredientForRecipe(major[0]!.name, recipeRef) &&
+    !isSuggestionKeyIngredient(major[0]!.name, recipeRef) &&
     matched.length >= 2 &&
     corePercent >= STRONG_CORE_COVERAGE_PERCENT
   ) {
