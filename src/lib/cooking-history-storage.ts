@@ -4,6 +4,7 @@ import {
   loadCookSession,
   type CookSession,
 } from "@/lib/cook-session-storage";
+import { isRecipeSuggestionId } from "@/lib/recipe-suggestion-types";
 import {
   getLocalStorage,
   parseJson,
@@ -60,6 +61,7 @@ function isHistoryEntry(value: unknown): value is CookingHistoryEntry {
   return (
     typeof v.id === "string" &&
     typeof v.recipeId === "string" &&
+    !isRecipeSuggestionId(v.recipeId) &&
     typeof v.completedAt === "number" &&
     typeof v.totalMinutes === "number" &&
     (v.rating === undefined ||
@@ -77,6 +79,7 @@ function isPendingCompletion(value: unknown): value is PendingCompletion {
   return (
     typeof v.recipeId === "string" &&
     v.recipeId.length > 0 &&
+    !isRecipeSuggestionId(v.recipeId) &&
     typeof v.at === "number" &&
     Number.isFinite(v.at) &&
     typeof v.totalSteps === "number" &&
@@ -116,7 +119,11 @@ export function loadCookingHistory(): CookingHistoryEntry[] {
 }
 
 export function saveCookingHistory(entries: CookingHistoryEntry[]): void {
-  writeRaw(getLocalStorage(), HISTORY_KEY, JSON.stringify(entries));
+  writeRaw(
+    getLocalStorage(),
+    HISTORY_KEY,
+    JSON.stringify(entries.filter((e) => !isRecipeSuggestionId(e.recipeId))),
+  );
 }
 
 /**
@@ -131,7 +138,7 @@ export function validateSessionForCompletion(
   if (!Number.isFinite(totalSteps) || totalSteps < 1) {
     return { ok: false, reason: "invalid-steps" };
   }
-  if (isRecipeHidden(recipeId)) {
+  if (isRecipeHidden(recipeId) || isRecipeSuggestionId(recipeId)) {
     return { ok: false, reason: "recipe-unavailable" };
   }
   if (!session) {
@@ -276,7 +283,8 @@ export function recordCompletion(input: {
   recipeId: string;
   totalMinutes: number;
   sourceSessionAt?: number;
-}): CookingHistoryEntry {
+}): CookingHistoryEntry | null {
+  if (isRecipeSuggestionId(input.recipeId)) return null;
   const entry: CookingHistoryEntry = {
     id: `${input.recipeId}-${Date.now()}`,
     recipeId: input.recipeId,

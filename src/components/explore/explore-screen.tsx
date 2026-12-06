@@ -31,6 +31,7 @@ import {
   PROFILE_SEED,
   type ProfilePrefs,
 } from "@/lib/profile-storage";
+import { recipeDetailHref } from "@/lib/recipe-routes";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -79,7 +80,8 @@ export function ExploreScreen({
 
   const openRecipe = useCallback(
     (id: string) => {
-      router.push(`/recipe/${id}`);
+      const href = recipeDetailHref(id);
+      if (href) router.push(href);
     },
     [router],
   );

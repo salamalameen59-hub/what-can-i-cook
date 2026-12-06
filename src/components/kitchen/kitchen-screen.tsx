@@ -21,6 +21,7 @@ import {
 import { loadPantry, savePantry } from "@/lib/kitchen-storage";
 import { cn } from "@/lib/cn";
 import { loadProfilePrefs } from "@/lib/profile-storage";
+import { recipeDetailHref } from "@/lib/recipe-routes";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -56,7 +57,8 @@ export function KitchenScreen() {
 
   const openRecipe = useCallback(
     (id: string) => {
-      router.push(`/recipe/${id}`);
+      const href = recipeDetailHref(id);
+      if (href) router.push(href);
     },
     [router],
   );

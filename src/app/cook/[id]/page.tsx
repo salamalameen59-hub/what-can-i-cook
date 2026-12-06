@@ -3,7 +3,9 @@ import {
   getRecipeDetail,
   listRecipeDetailIds,
 } from "@/data/mock-recipe-details";
+import { isSuggestionRouteId } from "@/lib/recipe-routes";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 export function generateStaticParams() {
@@ -36,6 +38,8 @@ export default async function CookRecipePage({
   params,
 }: PageProps<"/cook/[id]">) {
   const { id } = await params;
+  // Temporary suggestion ids never resolve to a curated page.
+  if (isSuggestionRouteId(id)) notFound();
   return (
     <Suspense fallback={<CookFallback />}>
       <CookingModeScreen recipeId={id} />

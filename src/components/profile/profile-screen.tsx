@@ -34,6 +34,7 @@ import {
   distinctCuisinesFromIds,
   findRecipeById,
 } from "@/lib/recipe-catalog";
+import { recipeDetailHref } from "@/lib/recipe-routes";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -90,7 +91,8 @@ export function ProfileScreen() {
 
   const openRecipe = useCallback(
     (id: string) => {
-      router.push(`/recipe/${id}`);
+      const href = recipeDetailHref(id);
+      if (href) router.push(href);
     },
     [router],
   );

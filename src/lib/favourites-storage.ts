@@ -4,17 +4,23 @@ import {
   readRaw,
   writeRaw,
 } from "@/lib/safe-storage";
+import { isRecipeSuggestionId } from "@/lib/recipe-suggestion-types";
 
 const FAVOURITES_KEY = "wcic-favourites-v1";
 
-function isIdList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((v) => typeof v === "string");
+/** Temporary `suggest:` ids are never favourites. */
+function isFavouriteId(value: unknown): value is string {
+  return typeof value === "string" && !isRecipeSuggestionId(value);
 }
 
-/** Recover string ids from a loose array; null if not an array. */
+function isIdList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(isFavouriteId);
+}
+
+/** Recover favourite ids from a loose array; null if not an array. */
 export function recoverFavourites(value: unknown): string[] | null {
   if (!Array.isArray(value)) return null;
-  return value.filter((v): v is string => typeof v === "string");
+  return value.filter(isFavouriteId);
 }
 
 /** Load favourite recipe ids. Missing → []; corrupt / wrong shape → [] without overwrite. */
@@ -35,7 +41,11 @@ export function loadFavourites(): string[] {
 }
 
 export function saveFavourites(ids: string[]): void {
-  writeRaw(getLocalStorage(), FAVOURITES_KEY, JSON.stringify(ids));
+  writeRaw(
+    getLocalStorage(),
+    FAVOURITES_KEY,
+    JSON.stringify(ids.filter(isFavouriteId)),
+  );
 }
 
 export function isFavourite(id: string, list?: string[]): boolean {
@@ -43,8 +53,10 @@ export function isFavourite(id: string, list?: string[]): boolean {
   return ids.includes(id);
 }
 
+/** Toggle a favourite. A temporary `suggest:` id is refused: no write. */
 export function toggleFavourite(id: string): string[] {
   const current = loadFavourites();
+  if (!isFavouriteId(id)) return current;
   const next = current.includes(id)
     ? current.filter((x) => x !== id)
     : [...current, id];

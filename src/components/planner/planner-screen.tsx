@@ -39,6 +39,7 @@ import {
   type ShoppingPurchasedStore,
 } from "@/lib/planner-storage";
 import { cn } from "@/lib/cn";
+import { recipeDetailHref } from "@/lib/recipe-routes";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -226,7 +227,8 @@ export function PlannerScreen() {
 
   const openRecipe = useCallback(
     (id: string) => {
-      router.push(`/recipe/${id}`);
+      const href = recipeDetailHref(id);
+      if (href) router.push(href);
     },
     [router],
   );
